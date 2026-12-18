@@ -2,7 +2,7 @@ package microwave;
 
 import java.util.Objects;
 
-/** Pure transition system for both variants of the microwave model. No clock, I/O, or mutable state. */
+/** Pure transition system for the microwave model variants. No clock, I/O, or mutable state. */
 public final class Transitions {
   public static final int MAX_TIME = 99;
 
@@ -12,8 +12,30 @@ public final class Transitions {
 
   public enum Heat { OFF, RUNNING }
 
-  /** Enables or disables the two door interlocks together, as in the TLA+ configurations. */
-  public enum Mode { UNSAFE, SAFE }
+  /** Controls the two door interlocks independently, matching the TLA+ configurations. */
+  public enum Mode {
+    UNSAFE(false, false),
+    PARTIALLY_SAFE(true, false),
+    SAFE(true, true);
+
+    private final boolean guardStart;
+    private final boolean stopOnOpen;
+
+    Mode(final boolean guardStart, final boolean stopOnOpen) {
+      this.guardStart = guardStart;
+      this.stopOnOpen = stopOnOpen;
+    }
+
+    /** Whether starting requires the door to be closed (`ImplementStartSafety`). */
+    public boolean guardStart() {
+      return guardStart;
+    }
+
+    /** Whether opening the door turns heating off (`ImplementOpenDoorSafety`). */
+    public boolean stopOnOpen() {
+      return stopOnOpen;
+    }
+  }
 
   public enum Event { ADD_TIME, START, OPEN_DOOR, CLOSE_DOOR, RESET, TICK }
 
@@ -56,12 +78,12 @@ public final class Transitions {
         yield accepted(door, heat, remaining + 1);
       }
       case START -> {
-        if (mode == Mode.SAFE && door == Door.OPEN) yield new Result(before, Outcome.DOOR_OPEN);
+        if (mode.guardStart() && door == Door.OPEN) yield new Result(before, Outcome.DOOR_OPEN);
         if (heat == Heat.RUNNING) yield new Result(before, Outcome.ALREADY_RUNNING);
         if (remaining == 0) yield new Result(before, Outcome.NO_TIME);
         yield accepted(door, Heat.RUNNING, remaining);
       }
-      case OPEN_DOOR -> accepted(Door.OPEN, mode == Mode.SAFE ? Heat.OFF : heat, remaining);
+      case OPEN_DOOR -> accepted(Door.OPEN, mode.stopOnOpen() ? Heat.OFF : heat, remaining);
       case CLOSE_DOOR -> accepted(Door.CLOSED, heat, remaining);
       case RESET -> accepted(door, Heat.OFF, 0);
       case TICK -> {

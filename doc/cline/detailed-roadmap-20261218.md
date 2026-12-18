@@ -1,6 +1,6 @@
 # Microwave Java evolution roadmap
 
-Evolve one Java simulation throughout the textbook. Use Git tags for teaching milestones rather than maintaining separate introductory and instrumented applications. Use Python here to test the installed application and in the separate `microwave-rv` project for offline PyContract analysis and independent measurement fixtures.
+Evolve one Java simulation throughout the textbook. Use Git tags for teaching milestones rather than maintaining separate introductory and instrumented applications. Use Python 3.13 here to test the installed application and in the separate `microwave-rv` project for offline PyContract analysis and independent measurement fixtures.
 
 # 1. Where we stand
 
@@ -24,15 +24,15 @@ The existing implementation already provides a substantial foundation.
 | Exhaustive one-step testing (1,794 pairs) | ✅ |
 | Basic GitHub Actions CI | ✅ |
 | Python redirected-input and pseudo-terminal suites for the installed launcher | Added in E1.1a–b |
-| Partially safe implementation | ⬜ |
+| Partially safe implementation | ✅ |
 | Property-based testing with jqwik | ⬜ |
-| Named, reproducible textbook scenarios | ⬜ |
+| Named, reproducible textbook scenarios | ✅ |
 | Structured execution recording | ⬜ |
 | Executable design by contract | ⬜ |
 | Cross-representation correspondence documentation | ⬜ |
 | Chapter-oriented reading guide | ⬜ |
 
-E1.0 is complete at `f031b26`: Java 25, Gradle 9.3.0, JUnit Jupiter 5.11.4, SLF4J 2.0.17, and 13 passing Java tests, including the exhaustive 1,794-pair safe-mode check. macOS pseudo-terminal checks verified immediate keys, ignored special keys, autonomous ticking, and restoration after normal exit or SIGINT. Redirected input remained line-based and warning-free. Linux interactive coverage is configured in CI but has not yet been verified; Windows interactive JLine remains unverified. Neither is a prerequisite for the remaining textbook work.
+E1.0 is complete at `f031b26`: Java 25, Gradle 9.3.0, JUnit Jupiter 5.11.4, SLF4J 2.0.17, and 13 passing Java tests, including the exhaustive 1,794-pair safe-mode check. Python 3.13 is the standard baseline for external acceptance and analysis tooling (`acceptance/.python-version` and `requires-python = ">=3.13"`). macOS pseudo-terminal checks verified immediate keys, ignored special keys, autonomous ticking, and restoration after normal exit or SIGINT. Redirected input remained line-based and warning-free. Linux interactive coverage is configured in CI but has not yet been verified; Windows interactive JLine remains unverified. Neither is a prerequisite for the remaining textbook work.
 
 Keep [`Transitions`](../../src/main/java/microwave/Transitions.java) pure: it computes a `Result` (resulting state plus `Outcome`), with no contract, tracing, logging, terminal, or timing dependencies. [`Controller`](../../src/main/java/microwave/Controller.java) owns state, serializes requests and ticks, and schedules autonomous ticking. `Main` handles configuration and display; `TerminalInput` adapts keys or lines. Implementation mode, timer mode, trace recording, and contract checking are independent configuration choices.
 
@@ -46,7 +46,7 @@ Keep [`Transitions`](../../src/main/java/microwave/Transitions.java) pure: it co
 | 4. Testing | Examples, exhaustive testing, black-box acceptance, generated histories | **jqwik properties and counterexample shrinking** |
 | 5. Theorem proving | Prove safety of an abstract microwave | Document correspondence with Lean |
 | 6. Specification | State constraints and permitted relationships | Little or no Java development |
-| 7. Model checking | Safety, partial repairs, stuttering, fairness | **Partially safe implementation and shared scenarios** |
+| 7. Model checking | Safety, partial repairs, stuttering, fairness | Model correspondence with TLA+ (`--partially-safe` and scenarios complete) |
 | 8. Runtime verification | Online contracts and offline monitoring | **valid8j and JSON Lines recording** |
 | 9. Synthesis | Compare different kinds of evidence | Evidence matrix and reproducible investigations |
 
@@ -66,9 +66,10 @@ Check immediate keys, ignored escape sequences, autonomous ticking without keybo
 
 ## 3.1. Add the partially safe implementation
 
-The current [`Transitions`](../../src/main/java/microwave/Transitions.java) supports two configurations:
+[`Transitions`](../../src/main/java/microwave/Transitions.java) now supports three configurations via two independent interlock flags (`guardStart` and `stopOnOpen`):
 
 - `UNSAFE`
+- `PARTIALLY_SAFE`
 - `SAFE`
 
 The [model checking chapter](https://github.com/lucformalmethodscourse/lucformalmethodscourse.github.io/blob/main/chapters/40-modelchecking.md) develops the model through an intermediate repair.
@@ -81,7 +82,7 @@ The [model checking chapter](https://github.com/lucformalmethodscourse/lucformal
 
 This corresponds to `ImplementStartSafety` and `ImplementOpenDoorSafety` in the [TLA+ specification](https://github.com/lucformalmethodscourse/microwave-tla/blob/main/Microwave.tla).
 
-I would offer the following command-line configurations:
+The command-line configurations are:
 
 ```sh
 microwave-java
@@ -89,7 +90,7 @@ microwave-java --partially-safe
 microwave-java --safe
 ```
 
-All three remain independently compatible with `--auto`. Reject conflicting implementation flags. Use independently named Start and Open-door interlocks, preserve existing behavior in `UNSAFE` and `SAFE`, and extend both Java tests and the Python counterexample tests to show what the partial repair fixes and what it leaves broken.
+All three are independently compatible with `--auto`, and conflicting implementation flags (`--safe --partially-safe`) are rejected with exit status 2. JUnit and Python acceptance tests confirm what the partial repair fixes and what it leaves broken.
 
 The pedagogical benefit is substantial for a very small implementation cost.
 
@@ -125,7 +126,7 @@ The partial implementation is particularly valuable because it prevents students
 
 ## 3.2. Establish named scenarios
 
-The Python tests already use plain-text fixtures for `normal-countdown`, `unsafe-start`, and `unsafe-opening`. Complete the deterministic catalog and share the names and intended observations across representations, not a replay framework or duplicate transition rules.
+`scenarios/` holds the deterministic plain-text fixtures for all distinct command sequences, shared by name and intended observation across representations rather than via a replay framework or duplicate transition rules. (`useful-heating` reuses `scenarios/nonprogress.txt` for a different investigative claim.)
 
 | Scenario | Commands | Principal observation |
 |---|---|---|
@@ -138,13 +139,9 @@ The Python tests already use plain-text fixtures for `normal-countdown`, `unsafe
 | `nonprogress` | `a s` | Outstanding shutoff obligation |
 | `nonprogress-stuttering` | `a s c c c` | State-preserving actions while heating |
 | `time-limit` | 100 add-time attempts | Boundary and rejection behavior |
-| `useful-heating` | `a s` | Positive witness for functionality |
+| `useful-heating` | `a s` (reuses `nonprogress.txt`) | Positive witness for functionality |
 
-We already support piped input, so I don't think we need a dedicated scenario execution framework.
-
-Simple text files containing one command per line would suffice initially.
-
-For example, the eventual repository could contain:
+Simple text files containing one command per line drive redirected execution:
 
 ```text
 scenarios/
@@ -153,7 +150,9 @@ scenarios/
 ├── unsafe-opening.txt
 ├── pause-resume.txt
 ├── reset-running.txt
+├── rejected-start.txt
 ├── nonprogress.txt
+├── nonprogress-stuttering.txt
 └── time-limit.txt
 ```
 
@@ -689,8 +688,8 @@ I would proceed in this order:
 | E1.0 | Current executable controller | 1–4, 7 | ✅ Complete |
 | E1.1a | Python smoke and CLI acceptance tests | 2, 4 | Implemented; passed locally on macOS |
 | E1.1b | Python pseudo-terminal regression tests | 2, 4 | Implemented; passed locally on macOS; Ubuntu CI pending |
-| **E1.1c** | Partially safe variant and completed shared scenario catalog | 1, 2, 4, 7 | Next |
-| **E1.2** | jqwik generated histories and shrinking | 4 | Medium |
+| E1.1c | Partially safe variant and completed shared scenario catalog | 1, 2, 4, 7 | ✅ Complete (passed locally on macOS; Ubuntu CI pending) |
+| **E1.2** | jqwik generated histories and shrinking | 4 | Next (Medium) |
 | **E1.3** | JSON Lines execution recording | 8 | Medium |
 | **E1.4** | valid8j pilot and executable contracts | 8 | Medium |
 | **E1.5** | Correspondence, reading guide, evidence matrix | 3, 5, 6, 7, 9 | Small |

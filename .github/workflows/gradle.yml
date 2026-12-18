@@ -32,6 +32,6 @@ jobs:
           version: latest-known
           require-checksums: true
       - name: Test redirected input and CLI behavior
-        run: uv run --project acceptance --locked --python 3.12 pytest acceptance/test_cli.py
+        run: uv run --project acceptance --locked --python 3.13 pytest acceptance/test_cli.py
       - name: Test interactive terminal behavior
-        run: uv run --project acceptance --locked --python 3.12 pytest acceptance/test_terminal.py
+        run: uv run --project acceptance --locked --python 3.13 pytest acceptance/test_terminal.py

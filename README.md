@@ -13,9 +13,10 @@ after changing the source.
 
 ```sh
 ./gradlew installDist
-./build/install/microwave-java/bin/microwave-java                # unsafe, manual ticks
-./build/install/microwave-java/bin/microwave-java --safe         # safe, manual ticks
-./build/install/microwave-java/bin/microwave-java --safe --auto  # safe, autonomous ticks
+./build/install/microwave-java/bin/microwave-java                    # unsafe, manual ticks
+./build/install/microwave-java/bin/microwave-java --partially-safe   # start guarded only
+./build/install/microwave-java/bin/microwave-java --safe             # safe, manual ticks
+./build/install/microwave-java/bin/microwave-java --safe --auto      # safe, autonomous ticks
 ./gradlew test
 ```
 
@@ -23,9 +24,11 @@ On Windows, use `gradlew.bat installDist` and
 `build\install\microwave-java\bin\microwave-java.bat`.
 
 By default, the simulation disables both door interlocks: heating can start
-with the door open and opening the door does not stop heating. Use `--safe`
-to enable both interlocks. The startup banner reports the selected mode, and
-`--auto` works independently of `--safe`.
+with the door open and opening the door does not stop heating. Use
+`--partially-safe` to guard `Start` while leaving `Open door` defective, or
+`--safe` to enable both interlocks. `--safe` and `--partially-safe` cannot be
+combined. The startup banner reports the selected mode, and `--auto` works
+independently of all three safety modes.
 
 In a terminal supported by JLine, press a command key and it takes effect
 immediately, without Enter. The installed launcher configures native access
@@ -39,31 +42,32 @@ does not print the state again.
 | Key | Event | Behavior |
 | --- | --- | --- |
 | `a` | Add time (`IncTime`) | Adds one second if heat is off and time is below 99. The door may be open. |
-| `s` | Start | Starts heating if heat is off and time is positive. In safe mode, the door must also be closed. |
-| `o` | Open door | Opens the door and preserves the remaining time. Only safe mode stops heating. |
+| `s` | Start | Starts heating if heat is off and time is positive. With `--partially-safe` or `--safe`, the door must also be closed. |
+| `o` | Open door | Opens the door and preserves the remaining time. Only `--safe` stops heating. |
 | `c` | Close door | Closes the door without changing heat or time. |
 | `r` | Reset (`Cancel`) | Stops heating and clears the time without moving the door. |
 | `t` | Tick (manual only) | Subtracts one second while heating. The final tick also stops heating. |
 | `h` | Help | Shows available commands. |
 | `q` | Quit | Ends the session; EOF also quits. |
 
-For a reproducible comparison, run the same commands with and without `--safe`:
+For a reproducible comparison across all three variants, run the two
+counterexample scenarios with default, `--partially-safe`, and `--safe`:
 
 ```sh
-printf 'a\ns\no\ns\nt\nq\n' | ./build/install/microwave-java/bin/microwave-java
-printf 'a\ns\no\ns\nt\nq\n' | ./build/install/microwave-java/bin/microwave-java --safe
+./build/install/microwave-java/bin/microwave-java < scenarios/unsafe-start.txt
+./build/install/microwave-java/bin/microwave-java --partially-safe < scenarios/unsafe-start.txt
+./build/install/microwave-java/bin/microwave-java --safe < scenarios/unsafe-opening.txt
 ```
 
-Without `--safe`, opening the door leaves heat running and the tick finishes
-the countdown. With `--safe`, opening the door stops heat immediately, the
-second `s` is rejected because the door is open, and time remains at one second.
+`--partially-safe` stops `unsafe-start.txt`, yet still leaves heat running on
+`unsafe-opening.txt`. Only `--safe` stops heat when the door opens.
 
 In manual mode, heating can persist indefinitely if no ticks are supplied. In
 autonomous mode, the first tick is scheduled one second after starting, with
 another scheduled after each tick that leaves heating on. Reset cancels the
-pending tick, as does opening the door in safe mode; restarting begins a fresh interval. Tick
-delivery depends on the scheduler and is not a real-time guarantee. Timer output
-may appear while you are typing a command.
+pending tick, as does opening the door in `--safe` mode; restarting begins a
+fresh interval. Tick delivery depends on the scheduler and is not a real-time
+guarantee. Timer output may appear while you are typing a command.
 
 ## Black-box acceptance tests
 
@@ -77,7 +81,7 @@ With `uv` installed, run from the repository root:
 
 ```sh
 ./gradlew installDist
-uv run --project acceptance --locked --python 3.12 pytest acceptance
+uv run --project acceptance --locked --python 3.13 pytest acceptance
 ```
 
 Select `acceptance/test_cli.py` for redirected input only, or
@@ -85,8 +89,10 @@ Select `acceptance/test_cli.py` for redirected input only, or
 Windows, use `gradlew.bat installDist`; the terminal suite is Unix-only. Python
 is not needed to build or run the Java application or its JUnit tests.
 
-The redirected tests reuse [plain-text scenarios](scenarios/). You can run them
-by hand, too:
+The redirected tests reuse [plain-text scenarios](scenarios/) (`normal-countdown`,
+`unsafe-start`, `unsafe-opening`, `pause-resume`, `reset-running`,
+`rejected-start`, `nonprogress`, `nonprogress-stuttering`, and `time-limit`;
+`useful-heating` reuses `nonprogress.txt`). You can run them by hand, too:
 
 ```sh
 ./build/install/microwave-java/bin/microwave-java --safe < scenarios/unsafe-opening.txt
@@ -99,9 +105,10 @@ by hand, too:
   `TerminalInput` handles keystrokes or lines; `Main` prints the actual state.
 - SLF4J with `slf4j-simple` logs each attempted event and its before/after state
   at `DEBUG` on stderr when enabled. These are diagnostics, not a verification trace.
-- JUnit examples cover both modes. An exhaustive test checks all 299 safe
-  states against all six events (1,794 pairs), including invariants, event effects,
-  and preservation on rejection. These one-step checks do not prove scheduler progress.
+- JUnit examples cover all three modes (`UNSAFE`, `PARTIALLY_SAFE`, and `SAFE`).
+  An exhaustive test checks all 299 safe states against all six events (1,794
+  pairs), including invariants, event effects, and preservation on rejection.
+  These one-step checks do not prove scheduler progress.
 
 | ID | Requirement (`--safe` enforces the door-safety requirements) |
 | --- | --- |

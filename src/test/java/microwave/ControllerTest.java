@@ -66,6 +66,26 @@ final class ControllerTest {
     }
   }
 
+  /** In partially safe mode, starting with door open is rejected, yet opening keeps autonomous ticks running. */
+  @Test
+  void partiallySafeAutonomousCountdownRejectsOpenStartButFinishesAfterOpening()
+      throws InterruptedException {
+    final var reports = new LinkedBlockingQueue<Result>();
+    try (final var controller = new Controller(Mode.PARTIALLY_SAFE, true, reports::add)) {
+      assertEquals(controller.handle(Event.OPEN_DOOR), reports.remove());
+      assertEquals(controller.handle(Event.ADD_TIME), reports.remove());
+      final var rejected = controller.handle(Event.START);
+      assertEquals(Outcome.DOOR_OPEN, rejected.outcome());
+      assertEquals(rejected, reports.remove());
+
+      assertEquals(controller.handle(Event.CLOSE_DOOR), reports.remove());
+      assertEquals(controller.handle(Event.START), reports.remove());
+      assertEquals(controller.handle(Event.OPEN_DOOR), reports.remove());
+      assertEquals(new Result(new State(Door.OPEN, Heat.OFF, 0), Outcome.ACCEPTED),
+          reports.poll(5, SECONDS));
+    }
+  }
+
   /** Closing during active heating ends the controller lifecycle, even with a tick pending. */
   @Test
   void closingAnActiveControllerStopsAcceptingRequests() {

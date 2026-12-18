@@ -16,18 +16,26 @@ public final class Main {
   /** Runs until quit or EOF. Defaults to manual ticks and disabled door interlocks. */
   public static void main(final String[] args) throws IOException {
     final var flags = List.of(args);
-    if (flags.stream().anyMatch(flag -> !flag.equals("--auto") && !flag.equals("--safe"))) {
-      System.err.println("Usage: microwave-java [--safe] [--auto]");
+    final var safe = flags.contains("--safe");
+    final var partiallySafe = flags.contains("--partially-safe");
+    final var unknownFlag = flags.stream().anyMatch(
+        flag -> !flag.equals("--auto") && !flag.equals("--safe") && !flag.equals("--partially-safe"));
+    if (unknownFlag || (safe && partiallySafe)) {
+      System.err.println("Usage: microwave-java [--safe | --partially-safe] [--auto]");
       System.exit(2);
       return;
     }
 
     final var autonomous = flags.contains("--auto");
-    final var mode = flags.contains("--safe") ? Mode.SAFE : Mode.UNSAFE;
+    final var mode = safe ? Mode.SAFE : partiallySafe ? Mode.PARTIALLY_SAFE : Mode.UNSAFE;
     try (final var input = new TerminalInput();
          final var controller = new Controller(mode, autonomous, Main::report)) {
       System.out.println("Microwave Controller");
-      System.out.println("Safety: " + (mode == Mode.SAFE ? "SAFE" : "UNSAFE (door interlocks disabled)"));
+      System.out.println("Safety: " + switch (mode) {
+        case SAFE -> "SAFE";
+        case PARTIALLY_SAFE -> "PARTIALLY SAFE (start guarded; opening leaves heat on)";
+        case UNSAFE -> "UNSAFE (door interlocks disabled)";
+      });
       System.out.println(autonomous ? "Timer: autonomous (1 second)" : "Timer: manual");
       printHelp(autonomous, input.singleKeys());
       printState(Transitions.initialState());

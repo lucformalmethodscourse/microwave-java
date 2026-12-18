@@ -1,6 +1,7 @@
 package microwave;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -109,6 +110,8 @@ final class TransitionsTest {
   /** The two disabled interlocks independently expose violations of MW1. */
   @Test
   void unsafeModeCanStartWithTheDoorOpenAndKeepHeatingWhenOpened() {
+    assertFalse(Mode.UNSAFE.guardStart());
+    assertFalse(Mode.UNSAFE.stopOnOpen());
     final var open = new State(Door.OPEN, Heat.OFF, 2);
     final var unsafeHeating = new State(Door.OPEN, Heat.RUNNING, 2);
     final var closedHeating = new State(Door.CLOSED, Heat.RUNNING, 2);
@@ -119,6 +122,32 @@ final class TransitionsTest {
     assertEquals(new Result(new State(Door.OPEN, Heat.RUNNING, 1), Outcome.ACCEPTED), one);
     assertEquals(new Result(new State(Door.OPEN, Heat.OFF, 0), Outcome.ACCEPTED),
         Transitions.step(one.state(), Event.TICK, Mode.UNSAFE));
+  }
+
+  /** Partially safe mode guards start, yet opening during heating still violates MW1. */
+  @Test
+  void partiallySafeModeGuardsStartButStillLeavesHeatRunningWhenOpened() {
+    assertTrue(Mode.PARTIALLY_SAFE.guardStart());
+    assertFalse(Mode.PARTIALLY_SAFE.stopOnOpen());
+    final var open = new State(Door.OPEN, Heat.OFF, 2);
+    assertEquals(new Result(open, Outcome.DOOR_OPEN),
+        Transitions.step(open, Event.START, Mode.PARTIALLY_SAFE));
+
+    final var closedHeating = new State(Door.CLOSED, Heat.RUNNING, 2);
+    final var unsafeHeating = new State(Door.OPEN, Heat.RUNNING, 2);
+    assertEquals(new Result(unsafeHeating, Outcome.ACCEPTED),
+        Transitions.step(closedHeating, Event.OPEN_DOOR, Mode.PARTIALLY_SAFE));
+    final var one = Transitions.step(unsafeHeating, Event.TICK, Mode.PARTIALLY_SAFE);
+    assertEquals(new Result(new State(Door.OPEN, Heat.RUNNING, 1), Outcome.ACCEPTED), one);
+    assertEquals(new Result(new State(Door.OPEN, Heat.OFF, 0), Outcome.ACCEPTED),
+        Transitions.step(one.state(), Event.TICK, Mode.PARTIALLY_SAFE));
+  }
+
+  /** Safe mode enables both door interlocks. */
+  @Test
+  void safeModeEnablesBothDoorInterlocks() {
+    assertTrue(Mode.SAFE.guardStart());
+    assertTrue(Mode.SAFE.stopOnOpen());
   }
 
   /** Expresses action guards and field changes as properties of the before and after states. */
