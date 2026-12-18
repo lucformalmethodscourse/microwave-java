@@ -23,6 +23,7 @@ final class Controller implements AutoCloseable {
   private final Optional<ScheduledExecutorService> timer;
   private final Mode mode;
   private final Consumer<Result> report;
+  private final TraceWriter.Sink trace;
   private State state = Transitions.initialState();
   private Optional<ScheduledFuture<?>> pendingTick = Optional.empty();
   private long tickGeneration;
@@ -30,9 +31,19 @@ final class Controller implements AutoCloseable {
 
   /** Reports changes and rejections in event order. The reporter must not reenter the controller. */
   Controller(final Mode mode, final boolean autonomous, final Consumer<Result> report) {
+    this(mode, autonomous, report, (event, result) -> {});
+  }
+
+  /** Records every attempted event before display filtering. */
+  Controller(
+      final Mode mode,
+      final boolean autonomous,
+      final Consumer<Result> report,
+      final TraceWriter.Sink trace) {
     timer = autonomous ? Optional.of(Executors.newSingleThreadScheduledExecutor()) : Optional.empty();
     this.mode = mode;
     this.report = report;
+    this.trace = trace;
   }
 
   /** Steps the model atomically. The console decides whether to offer manual tick requests. */
@@ -45,6 +56,7 @@ final class Controller implements AutoCloseable {
     final var changed = !before.equals(after);
     if (changed) state = after;
     LOG.debug("event={} outcome={} before={} after={}", event, result.outcome(), before, after);
+    trace.record(event, result);
 
     if (after.heat() == Heat.OFF && before.heat() == Heat.RUNNING) {
       cancelTick();

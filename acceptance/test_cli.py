@@ -1,5 +1,6 @@
 """Check the installed application's exit status and observations with redirected I/O."""
 
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -37,15 +38,52 @@ def test_default_session(launcher: Path, commands: str) -> None:
 
 @pytest.mark.parametrize(
     "flags",
-    [("--unknown",), ("--safe", "--partially-safe")],
-    ids=["unknown", "conflicting"],
+    [
+        ("--unknown",),
+        ("--safe", "--partially-safe"),
+        ("--trace",),
+        ("--trace", ""),
+    ],
+    ids=["unknown", "conflicting", "missing-trace-path", "empty-trace-path"],
 )
 def test_invalid_flags(launcher: Path, flags: tuple[str, ...]) -> None:
-    """Reject unknown or conflicting CLI flags before starting a session."""
+    """Reject unknown, conflicting, or incomplete CLI flags before starting a session."""
     result = cli(launcher, "", *flags)
     assert result.returncode == 2
     assert result.stdout == ""
     assert "Usage: microwave-java" in result.stderr
+
+
+def test_trace_records_noops_rejections_and_normal_end(launcher: Path, tmp_path: Path) -> None:
+    """Trace every attempted domain event including suppressed no-ops and rejections."""
+    trace_path = tmp_path / "trace.jsonl"
+    result = cli(launcher, "c\ns\na\ns\no\nh\nq\n", "--safe", "--trace", str(trace_path))
+    assert result.returncode == 0, result.stderr
+    assert result.stderr == ""
+
+    records = [json.loads(line) for line in trace_path.read_text().splitlines()]
+    assert records[0] == {
+        "schemaVersion": 1,
+        "type": "init",
+        "mode": "SAFE",
+        "autonomous": False,
+        "initial": {"door": "CLOSED", "heat": "OFF", "remaining": 0},
+    }
+    assert [(r["step"], r["event"], r["outcome"], r["state"]) for r in records[1:-1]] == [
+        (1, "CLOSE_DOOR", "ACCEPTED", {"door": "CLOSED", "heat": "OFF", "remaining": 0}),
+        (2, "START", "NO_TIME", {"door": "CLOSED", "heat": "OFF", "remaining": 0}),
+        (3, "ADD_TIME", "ACCEPTED", {"door": "CLOSED", "heat": "OFF", "remaining": 1}),
+        (4, "START", "ACCEPTED", {"door": "CLOSED", "heat": "RUNNING", "remaining": 1}),
+        (5, "OPEN_DOOR", "ACCEPTED", {"door": "OPEN", "heat": "OFF", "remaining": 1}),
+    ]
+    assert records[-1] == {"schemaVersion": 1, "type": "end", "status": "NORMAL", "steps": 5}
+
+
+def test_trace_failure_is_visible(launcher: Path, tmp_path: Path) -> None:
+    """Fail visibly when the trace path cannot be opened for writing."""
+    result = cli(launcher, "q\n", "--trace", str(tmp_path))
+    assert result.returncode != 0
+    assert "Trace error:" in result.stderr
 
 
 def test_normal_countdown(launcher: Path) -> None:

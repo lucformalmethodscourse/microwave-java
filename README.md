@@ -17,6 +17,7 @@ after changing the source.
 ./build/install/microwave-java/bin/microwave-java --partially-safe   # start guarded only
 ./build/install/microwave-java/bin/microwave-java --safe             # safe, manual ticks
 ./build/install/microwave-java/bin/microwave-java --safe --auto      # safe, autonomous ticks
+./build/install/microwave-java/bin/microwave-java --trace out.jsonl  # record JSON Lines trace
 ./gradlew test
 ```
 
@@ -103,6 +104,10 @@ The redirected tests reuse [plain-text scenarios](scenarios/) (`normal-countdown
 - `Transitions` is the functional core: immutable state, explicit outcomes, and a
   pure `step` function. `Controller` serializes console requests and timer ticks.
   `TerminalInput` handles keystrokes or lines; `Main` prints the actual state.
+- `--trace <file>` records versioned JSON Lines execution evidence (`init`,
+  ordered `event` records including rejections, accepted no-ops, and autonomous
+  ticks, plus `end` with `NORMAL` or `ABNORMAL` status). Traces record commanded
+  heat from the controller, not independent physical measurements.
 - SLF4J with `slf4j-simple` logs each attempted event and its before/after state
   at `DEBUG` on stderr when enabled. These are diagnostics, not a verification trace.
 - JUnit examples cover all three modes (`UNSAFE`, `PARTIALLY_SAFE`, and `SAFE`).

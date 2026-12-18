@@ -86,6 +86,30 @@ final class ControllerTest {
     }
   }
 
+  /** Trace sink receives every attempted event, including no-ops and autonomous ticks, before display filtering. */
+  @Test
+  void traceSinkRecordsNoOpsRejectionsAndAutonomousTicksInOrder() throws InterruptedException {
+    final var reports = new LinkedBlockingQueue<Result>();
+    final var traced = new LinkedBlockingQueue<String>();
+    try (final var controller = new Controller(
+        Mode.SAFE,
+        true,
+        reports::add,
+        (event, result) -> traced.add(event + ":" + result.outcome() + ":" + result.state().remaining()))) {
+      controller.handle(Event.CLOSE_DOOR);
+      controller.handle(Event.START);
+      controller.handle(Event.ADD_TIME);
+      controller.handle(Event.START);
+
+      assertEquals("CLOSE_DOOR:ACCEPTED:0", traced.take());
+      assertEquals("START:NO_TIME:0", traced.take());
+      assertEquals("ADD_TIME:ACCEPTED:1", traced.take());
+      assertEquals("START:ACCEPTED:1", traced.take());
+      assertEquals("TICK:ACCEPTED:0", traced.poll(5, SECONDS));
+      assertEquals(4, reports.size());
+    }
+  }
+
   /** Closing during active heating ends the controller lifecycle, even with a tick pending. */
   @Test
   void closingAnActiveControllerStopsAcceptingRequests() {
