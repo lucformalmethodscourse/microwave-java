@@ -1,0 +1,83 @@
+package microwave;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.util.Locale;
+import microwave.Microwave.Event;
+import microwave.Microwave.Outcome;
+import microwave.Microwave.State;
+import microwave.Microwave.Transition;
+
+/** Line-oriented adapter for a simulated microwave; only domain events reach the controller. */
+public final class Main {
+  private Main() {}
+
+  /** Runs until quit or EOF. With no arguments the countdown is driven by manual ticks. */
+  public static void main(final String[] args) throws IOException {
+    if (args.length > 1 || (args.length == 1 && !"--auto".equals(args[0]))) {
+      System.err.println("Usage: microwave-java [--auto]");
+      System.exit(2);
+      return;
+    }
+
+    final var autonomous = args.length == 1;
+    System.out.println("Microwave Controller");
+    System.out.println(autonomous ? "Timer: autonomous (1 second)" : "Timer: manual");
+    printHelp(autonomous);
+    printState(Microwave.initialState());
+
+    try (final var input = new BufferedReader(new InputStreamReader(System.in));
+         final var controller = new Controller(autonomous, Main::report)) {
+      for (var line = input.readLine(); line != null; line = input.readLine()) {
+        switch (line.strip().toLowerCase(Locale.ROOT)) {
+          case "a" -> controller.handle(Event.ADD_TIME);
+          case "s" -> controller.handle(Event.START);
+          case "o" -> controller.handle(Event.OPEN_DOOR);
+          case "c" -> controller.handle(Event.CLOSE_DOOR);
+          case "r" -> controller.handle(Event.RESET);
+          case "t" -> {
+            if (autonomous) System.out.println("Manual ticks are unavailable in autonomous mode.");
+            else controller.handle(Event.TICK);
+          }
+          case "h" -> printHelp(autonomous);
+          case "q" -> { return; }
+          case "" -> { /* Blank input is not a command. */ }
+          default -> System.out.println("Unknown command. Enter h for help.");
+        }
+      }
+    }
+  }
+
+  /** Lists the available inputs; a terminal refresh is never a microwave event. */
+  private static void printHelp(final boolean autonomous) {
+    System.out.print("""
+        Enter one command per line:
+          [a] Add time    [s] Start    [o] Open door
+          [c] Close door  [r] Reset    [h] Help    [q] Quit
+        """);
+    if (!autonomous) System.out.println("  [t] Tick");
+  }
+
+  /** Shows committed changes and explains rejected requests without reprinting unchanged state. */
+  private static void report(final Transition result) {
+    if (result.outcome() == Outcome.ACCEPTED) {
+      printState(result.state());
+      return;
+    }
+    System.out.println(switch (result.outcome()) {
+      case DOOR_OPEN -> "Rejected: door is open.";
+      case NO_TIME -> "Rejected: no time remaining.";
+      case ALREADY_RUNNING -> "Rejected: heat is already running.";
+      case NOT_RUNNING -> "Rejected: heat is off.";
+      case TIME_LIMIT_REACHED -> "Rejected: time is already at the limit.";
+      case ACCEPTED -> throw new IllegalStateException("Expected a rejection");
+    });
+  }
+
+  /** Renders the actual commanded heat, not a value inferred from the door position. */
+  private static void printState(final State state) {
+    System.out.printf(Locale.ROOT, "Door: %-6s  Heat: %-7s  Time: %02d%n",
+        state.door(), state.heat(), state.remaining());
+  }
+}
