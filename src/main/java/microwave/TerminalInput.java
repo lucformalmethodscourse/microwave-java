@@ -16,6 +16,7 @@ final class TerminalInput implements AutoCloseable {
 
   private final BufferedReader lines = new BufferedReader(new InputStreamReader(System.in));
   private final Optional<Terminal> terminal = openTerminal();
+  private volatile boolean closed;
 
   /** Indicates whether commands take effect without Enter. */
   boolean singleKeys() {
@@ -30,6 +31,7 @@ final class TerminalInput implements AutoCloseable {
     // An untimed read holds a JLine lock its shutdown hook needs to restore the terminal.
     int key;
     do {
+      if (closed) return null;
       key = keys.read(KEY_WAIT_MS);
     } while (key == NonBlockingReader.READ_EXPIRED);
     if (key == ESCAPE) {
@@ -74,6 +76,7 @@ final class TerminalInput implements AutoCloseable {
   /** Closing the JLine terminal restores its original settings. */
   @Override
   public void close() throws IOException {
+    closed = true;
     if (singleKeys()) terminal.orElseThrow().close();
   }
 }

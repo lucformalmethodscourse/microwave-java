@@ -79,6 +79,46 @@ def test_trace_records_noops_rejections_and_normal_end(launcher: Path, tmp_path:
     assert records[-1] == {"schemaVersion": 1, "type": "end", "status": "NORMAL", "steps": 5}
 
 
+def test_contracts_across_variants_and_abnormal_trace(launcher: Path, tmp_path: Path) -> None:
+    """Record a faulty committed step before failing fast with a contract diagnostic."""
+    safe_result = cli(
+        launcher,
+        (SCENARIOS / "normal-countdown.txt").read_text(),
+        "--safe",
+        "--contracts",
+    )
+    assert safe_result.returncode == 0, safe_result.stderr
+    assert "Contracts: enabled" in safe_result.stdout
+
+    partial_start = cli(
+        launcher,
+        (SCENARIOS / "unsafe-start.txt").read_text(),
+        "--partially-safe",
+        "--contracts",
+    )
+    assert partial_start.returncode == 0, partial_start.stderr
+
+    trace_path = tmp_path / "violation.jsonl"
+    partial_opening = cli(
+        launcher,
+        (SCENARIOS / "unsafe-opening.txt").read_text(),
+        "--partially-safe",
+        "--contracts",
+        "--trace",
+        str(trace_path),
+    )
+    assert partial_opening.returncode == 3
+    assert "Contract violation:" in partial_opening.stderr
+    assert "MW1:doorSafe" in partial_opening.stderr
+
+    records = [json.loads(line) for line in trace_path.read_text().splitlines()]
+    assert [r["type"] for r in records] == ["init", "event", "event", "event", "end"]
+    assert records[-2]["event"] == "OPEN_DOOR"
+    assert records[-2]["state"] == {"door": "OPEN", "heat": "RUNNING", "remaining": 1}
+    assert records[-1]["status"] == "ABNORMAL"
+    assert records[-1]["steps"] == 3
+
+
 def test_trace_failure_is_visible(launcher: Path, tmp_path: Path) -> None:
     """Fail visibly when the trace path cannot be opened for writing."""
     result = cli(launcher, "q\n", "--trace", str(tmp_path))

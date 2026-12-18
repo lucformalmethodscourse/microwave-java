@@ -19,6 +19,8 @@ dependencies {
     implementation("org.jline:jline-terminal:$jlineVersion")
     runtimeOnly("org.jline:jline-terminal-ffm:$jlineVersion")
 
+    implementation("com.github.dakusui:valid8j:2.1.7")
+
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation("net.jqwik:jqwik:1.10.2")

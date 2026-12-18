@@ -24,6 +24,8 @@ final class Controller implements AutoCloseable {
   private final Mode mode;
   private final Consumer<Result> report;
   private final TraceWriter.Sink trace;
+  private final Contracts.Checker contracts;
+  private final Consumer<Throwable> asyncFailure;
   private State state = Transitions.initialState();
   private Optional<ScheduledFuture<?>> pendingTick = Optional.empty();
   private long tickGeneration;
@@ -40,10 +42,23 @@ final class Controller implements AutoCloseable {
       final boolean autonomous,
       final Consumer<Result> report,
       final TraceWriter.Sink trace) {
+    this(mode, autonomous, report, trace, (before, event, result) -> {}, error -> {});
+  }
+
+  /** Evaluates optional runtime contracts after recording the committed transition. */
+  Controller(
+      final Mode mode,
+      final boolean autonomous,
+      final Consumer<Result> report,
+      final TraceWriter.Sink trace,
+      final Contracts.Checker contracts,
+      final Consumer<Throwable> asyncFailure) {
     timer = autonomous ? Optional.of(Executors.newSingleThreadScheduledExecutor()) : Optional.empty();
     this.mode = mode;
     this.report = report;
     this.trace = trace;
+    this.contracts = contracts;
+    this.asyncFailure = asyncFailure;
   }
 
   /** Steps the model atomically. The console decides whether to offer manual tick requests. */
@@ -56,7 +71,9 @@ final class Controller implements AutoCloseable {
     final var changed = !before.equals(after);
     if (changed) state = after;
     LOG.debug("event={} outcome={} before={} after={}", event, result.outcome(), before, after);
+    // Record committed evidence before fail-fast contract checks so violations survive offline.
     trace.record(event, result);
+    contracts.check(before, event, result);
 
     if (after.heat() == Heat.OFF && before.heat() == Heat.RUNNING) {
       cancelTick();
@@ -73,7 +90,12 @@ final class Controller implements AutoCloseable {
   private synchronized void tick(final long scheduledGeneration) {
     if (!closed && tickGeneration == scheduledGeneration) {
       pendingTick = Optional.empty();
-      handle(Event.TICK);
+      try {
+        handle(Event.TICK);
+      } catch (RuntimeException | AssertionError error) {
+        close();
+        asyncFailure.accept(error);
+      }
     }
   }
 

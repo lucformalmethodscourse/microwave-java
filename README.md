@@ -17,6 +17,7 @@ after changing the source.
 ./build/install/microwave-java/bin/microwave-java --partially-safe   # start guarded only
 ./build/install/microwave-java/bin/microwave-java --safe             # safe, manual ticks
 ./build/install/microwave-java/bin/microwave-java --safe --auto      # safe, autonomous ticks
+./build/install/microwave-java/bin/microwave-java --contracts        # enable MW1–MW11 contracts
 ./build/install/microwave-java/bin/microwave-java --trace out.jsonl  # record JSON Lines trace
 ./gradlew test
 ```
@@ -104,6 +105,11 @@ The redirected tests reuse [plain-text scenarios](scenarios/) (`normal-countdown
 - `Transitions` is the functional core: immutable state, explicit outcomes, and a
   pure `step` function. `Controller` serializes console requests and timer ticks.
   `TerminalInput` handles keystrokes or lines; `Main` prints the actual state.
+- `--contracts` checks `MW1`–`MW11` at runtime via `Contracts` (using valid8j)
+  across any safety or timer mode, without modifying `Transitions`. When used
+  with `--trace`, the committed transition is recorded before the contract
+  fails, and the session exits with code `3` and an `ABNORMAL` trace end record.
+  (`MW12` is temporal liveness and not an operation contract.)
 - `--trace <file>` records versioned JSON Lines execution evidence (`init`,
   ordered `event` records including rejections, accepted no-ops, and autonomous
   ticks, plus `end` with `NORMAL` or `ABNORMAL` status). Traces record commanded

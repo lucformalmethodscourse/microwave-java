@@ -28,7 +28,7 @@ The existing implementation already provides a substantial foundation.
 | Property-based testing with jqwik | ✅ |
 | Named, reproducible textbook scenarios | ✅ |
 | Structured execution recording | ✅ |
-| Executable design by contract | ⬜ |
+| Executable design by contract | ✅ |
 | Cross-representation correspondence documentation | ⬜ |
 | Chapter-oriented reading guide | ⬜ |
 
@@ -47,7 +47,7 @@ Keep [`Transitions`](../../src/main/java/microwave/Transitions.java) pure: it co
 | 5. Theorem proving | Prove safety of an abstract microwave | Document correspondence with Lean |
 | 6. Specification | State constraints and permitted relationships | Little or no Java development |
 | 7. Model checking | Safety, partial repairs, stuttering, fairness | Model correspondence with TLA+ (`--partially-safe` and scenarios complete) |
-| 8. Runtime verification | Online contracts and offline monitoring | JSON Lines recording complete (`--trace`); **valid8j pilot and executable contracts** |
+| 8. Runtime verification | Online contracts and offline monitoring | Complete in Java (`Contracts` + `--contracts` + `--trace`); offline PyContract in `microwave-rv` |
 | 9. Synthesis | Compare different kinds of evidence | Evidence matrix and reproducible investigations |
 
 The main implementation work is therefore concentrated in **Chapters 4, 7, and 8**.
@@ -691,8 +691,8 @@ I would proceed in this order:
 | E1.1c | Partially safe variant and completed shared scenario catalog | 1, 2, 4, 7 | ✅ Complete (passed locally on macOS; Ubuntu CI pending) |
 | E1.2 | jqwik generated histories and shrinking | 4 | ✅ Complete (normal CI green; `demoFailingProperties` shrinks `UNSAFE` and `PARTIALLY_SAFE`) |
 | E1.3 | JSON Lines execution recording | 8 | ✅ Complete (`TraceWriter`, `--trace <file>`, JUnit & CLI acceptance tests) |
-| **E1.4** | valid8j pilot and executable contracts | 8 | Next (Medium) |
-| **E1.5** | Correspondence, reading guide, evidence matrix | 3, 5, 6, 7, 9 | Small |
+| E1.4 | valid8j pilot and executable contracts | 8 | ✅ Complete (`valid8j 2.1.7` pilot passed on JDK 25; `Contracts`, `--contracts`, timer propagation, exit code 3) |
+| **E1.5** | Correspondence, reading guide, evidence matrix | 3, 5, 6, 7, 9 | Next (Small) |
 | E2 | Offline PyContract replay and independent measurement fixtures | 8, 9 | Separate `microwave-rv` project |
 
 I would make E1.3 and E1.4 independent enough that difficulties adopting valid8j would not delay the offline runtime verification work.

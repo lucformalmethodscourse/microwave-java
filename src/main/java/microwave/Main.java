@@ -12,6 +12,8 @@ import microwave.Transitions.State;
 
 /** Console adapter for a simulated microwave; only domain events reach the controller. */
 public final class Main {
+  private static final Object FAILURE_LOCK = new Object();
+
   private Main() {}
 
   /** Runs until quit or EOF. Defaults to manual ticks and disabled door interlocks. */
@@ -19,7 +21,7 @@ public final class Main {
     final var options = parseArgs(args);
     if (options.isEmpty()) {
       System.err.println(
-          "Usage: microwave-java [--safe | --partially-safe] [--auto] [--trace <file>]");
+          "Usage: microwave-java [--safe | --partially-safe] [--auto] [--contracts] [--trace <file>]");
       System.exit(2);
       return;
     }
@@ -41,8 +43,18 @@ public final class Main {
     final TraceWriter.Sink sink = trace.isPresent()
         ? trace.orElseThrow()::record
         : (event, result) -> {};
-    try (final var input = new TerminalInput();
-         final var controller = new Controller(config.mode(), config.autonomous(), Main::report, sink)) {
+    final Contracts.Checker contracts = config.contracts()
+        ? Contracts::checkTransition
+        : (before, event, result) -> {};
+    final var input = new TerminalInput();
+    try (input;
+         final var controller = new Controller(
+             config.mode(),
+             config.autonomous(),
+             Main::report,
+             sink,
+             contracts,
+             error -> abortSession(error, trace, input))) {
       System.out.println("Microwave Controller");
       System.out.println("Safety: " + switch (config.mode()) {
         case SAFE -> "SAFE";
@@ -50,6 +62,7 @@ public final class Main {
         case UNSAFE -> "UNSAFE (door interlocks disabled)";
       });
       System.out.println(config.autonomous() ? "Timer: autonomous (1 second)" : "Timer: manual");
+      if (config.contracts()) System.out.println("Contracts: enabled");
       printHelp(config.autonomous(), input.singleKeys());
       printState(initial);
 
@@ -75,15 +88,7 @@ public final class Main {
         if ("q".equals(command.strip().toLowerCase(Locale.ROOT))) break;
       }
     } catch (IOException | RuntimeException error) {
-      if (trace.isPresent()) {
-        try {
-          trace.orElseThrow().closeAbnormally(error.getMessage());
-        } catch (IOException closeError) {
-          error.addSuppressed(closeError);
-        }
-      }
-      System.err.println("Session error: " + error.getMessage());
-      System.exit(1);
+      abortSession(error, trace, input);
       return;
     }
 
@@ -97,12 +102,36 @@ public final class Main {
     }
   }
 
-  private record Options(Mode mode, boolean autonomous, Optional<Path> tracePath) {}
+  private static void abortSession(
+      final Throwable error, final Optional<TraceWriter> trace, final TerminalInput input) {
+    synchronized (FAILURE_LOCK) {
+      try {
+        input.close();
+      } catch (IOException closeError) {
+        error.addSuppressed(closeError);
+      }
+      if (trace.isPresent()) {
+        try {
+          trace.orElseThrow().closeAbnormally(error.getMessage());
+        } catch (IOException closeError) {
+          error.addSuppressed(closeError);
+        }
+      }
+      final var contractViolation = Contracts.isViolation(error);
+      final var prefix = contractViolation ? "Contract violation: " : "Session error: ";
+      System.err.println(prefix + error.getMessage());
+      System.exit(contractViolation ? 3 : 1);
+    }
+  }
+
+  private record Options(
+      Mode mode, boolean autonomous, boolean contracts, Optional<Path> tracePath) {}
 
   private static Optional<Options> parseArgs(final String[] args) {
     var safe = false;
     var partiallySafe = false;
     var autonomous = false;
+    var contracts = false;
     Optional<Path> tracePath = Optional.empty();
 
     for (var i = 0; i < args.length; i++) {
@@ -110,6 +139,7 @@ public final class Main {
         case "--safe" -> safe = true;
         case "--partially-safe" -> partiallySafe = true;
         case "--auto" -> autonomous = true;
+        case "--contracts" -> contracts = true;
         case "--trace" -> {
           if (i + 1 >= args.length || tracePath.isPresent() || args[i + 1].isEmpty()) {
             return Optional.empty();
@@ -121,7 +151,7 @@ public final class Main {
     }
     if (safe && partiallySafe) return Optional.empty();
     final var mode = safe ? Mode.SAFE : partiallySafe ? Mode.PARTIALLY_SAFE : Mode.UNSAFE;
-    return Optional.of(new Options(mode, autonomous, tracePath));
+    return Optional.of(new Options(mode, autonomous, contracts, tracePath));
   }
 
   /** Lists the available inputs; a terminal refresh is never a microwave event. */

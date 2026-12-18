@@ -110,6 +110,34 @@ final class ControllerTest {
     }
   }
 
+  /** Trace recording happens before contract checking, and timer failures notify the session handler. */
+  @Test
+  void recordsCommittedTransitionBeforeContractFailureAndPropagatesTimerFailure()
+      throws InterruptedException {
+    final var events = new LinkedBlockingQueue<String>();
+    final var asyncErrors = new LinkedBlockingQueue<Throwable>();
+    final var controller = new Controller(
+        Mode.SAFE,
+        true,
+        result -> {},
+        (event, result) -> events.add(event.name() + ":" + result.state().remaining()),
+        (before, event, result) -> {
+          if (event == Event.TICK) throw new IllegalStateException("simulated tick contract failure");
+        },
+        asyncErrors::add);
+
+    try (controller) {
+      controller.handle(Event.ADD_TIME);
+      controller.handle(Event.START);
+      assertEquals("ADD_TIME:1", events.take());
+      assertEquals("START:1", events.take());
+      assertEquals("TICK:0", events.poll(5, SECONDS));
+      final var failure = asyncErrors.poll(5, SECONDS);
+      assertEquals("simulated tick contract failure", failure.getMessage());
+      assertThrows(IllegalStateException.class, () -> controller.handle(Event.ADD_TIME));
+    }
+  }
+
   /** Closing during active heating ends the controller lifecycle, even with a tick pending. */
   @Test
   void closingAnActiveControllerStopsAcceptingRequests() {
