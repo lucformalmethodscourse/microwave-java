@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import microwave.Microwave.Door;
 import microwave.Microwave.Event;
 import microwave.Microwave.Heat;
+import microwave.Microwave.Mode;
 import microwave.Microwave.Outcome;
 import microwave.Microwave.State;
 import microwave.Microwave.Transition;
@@ -81,7 +82,6 @@ final class MicrowaveTest {
   /** Structurally invalid states aren't ordinary user rejections. */
   @Test
   void refusesInvalidStates() {
-    assertThrows(IllegalArgumentException.class, () -> new State(Door.OPEN, Heat.RUNNING, 1));
     assertThrows(IllegalArgumentException.class, () -> new State(Door.CLOSED, Heat.RUNNING, 0));
     assertThrows(IllegalArgumentException.class, () -> new State(Door.CLOSED, Heat.OFF, -1));
     assertThrows(IllegalArgumentException.class, () -> new State(Door.CLOSED, Heat.OFF, 100));
@@ -97,13 +97,28 @@ final class MicrowaveTest {
           if (heat == Heat.RUNNING && (door == Door.OPEN || time == 0)) continue;
           final var before = new State(door, heat, time);
           for (final var event : Event.values()) {
-            checkTransition(before, event, Microwave.step(before, event));
+            checkTransition(before, event, Microwave.step(before, event, Mode.SAFE));
             cases++;
           }
         }
       }
     }
     assertEquals(1794, cases);
+  }
+
+  /** The two disabled interlocks independently expose violations of MW1. */
+  @Test
+  void unsafeModeCanStartWithTheDoorOpenAndKeepHeatingWhenOpened() {
+    final var open = new State(Door.OPEN, Heat.OFF, 2);
+    final var unsafeHeating = new State(Door.OPEN, Heat.RUNNING, 2);
+    final var closedHeating = new State(Door.CLOSED, Heat.RUNNING, 2);
+    final var violation = new Transition(unsafeHeating, Outcome.ACCEPTED);
+    assertEquals(violation, Microwave.step(open, Event.START, Mode.UNSAFE));
+    assertEquals(violation, Microwave.step(closedHeating, Event.OPEN_DOOR, Mode.UNSAFE));
+    final var one = Microwave.step(unsafeHeating, Event.TICK, Mode.UNSAFE);
+    assertEquals(new Transition(new State(Door.OPEN, Heat.RUNNING, 1), Outcome.ACCEPTED), one);
+    assertEquals(new Transition(new State(Door.OPEN, Heat.OFF, 0), Outcome.ACCEPTED),
+        Microwave.step(one.state(), Event.TICK, Mode.UNSAFE));
   }
 
   /** Expresses action guards and field changes as properties of the before and after states. */
@@ -153,7 +168,7 @@ final class MicrowaveTest {
 
   /** Asserts the outcome at each step so histories identify the first failed action. */
   private static State attempt(final State before, final Event event, final Outcome expected) {
-    final var result = Microwave.step(before, event);
+    final var result = Microwave.step(before, event, Mode.SAFE);
     assertEquals(expected, result.outcome(), event::name);
     return result.state();
   }

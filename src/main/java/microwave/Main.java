@@ -1,8 +1,10 @@
 package microwave;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 import microwave.Microwave.Event;
+import microwave.Microwave.Mode;
 import microwave.Microwave.Outcome;
 import microwave.Microwave.State;
 import microwave.Microwave.Transition;
@@ -11,18 +13,21 @@ import microwave.Microwave.Transition;
 public final class Main {
   private Main() {}
 
-  /** Runs until quit or EOF. With no arguments the countdown is driven by manual ticks. */
+  /** Runs until quit or EOF. Defaults to manual ticks and disabled door interlocks. */
   public static void main(final String[] args) throws IOException {
-    if (args.length > 1 || (args.length == 1 && !"--auto".equals(args[0]))) {
-      System.err.println("Usage: microwave-java [--auto]");
+    final var flags = List.of(args);
+    if (flags.stream().anyMatch(flag -> !flag.equals("--auto") && !flag.equals("--safe"))) {
+      System.err.println("Usage: microwave-java [--safe] [--auto]");
       System.exit(2);
       return;
     }
 
-    final var autonomous = args.length == 1;
+    final var autonomous = flags.contains("--auto");
+    final var mode = flags.contains("--safe") ? Mode.SAFE : Mode.UNSAFE;
     try (final var input = new TerminalInput();
-         final var controller = new Controller(autonomous, Main::report)) {
+         final var controller = new Controller(mode, autonomous, Main::report)) {
       System.out.println("Microwave Controller");
+      System.out.println("Safety: " + (mode == Mode.SAFE ? "SAFE" : "UNSAFE (door interlocks disabled)"));
       System.out.println(autonomous ? "Timer: autonomous (1 second)" : "Timer: manual");
       printHelp(autonomous, input.singleKeys());
       printState(Microwave.initialState());

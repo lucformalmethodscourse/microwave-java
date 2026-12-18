@@ -10,6 +10,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import microwave.Microwave.Door;
 import microwave.Microwave.Event;
 import microwave.Microwave.Heat;
+import microwave.Microwave.Mode;
 import microwave.Microwave.Outcome;
 import microwave.Microwave.State;
 import microwave.Microwave.Transition;
@@ -21,7 +22,7 @@ final class ControllerTest {
   @Test
   void manualControllerReportsChangesAndRejectionsInOrder() {
     final var reports = new ArrayList<Transition>();
-    try (final var controller = new Controller(false, reports::add)) {
+    try (final var controller = new Controller(Mode.SAFE, false, reports::add)) {
       final var noChange = controller.handle(Event.CLOSE_DOOR);
       final var rejected = controller.handle(Event.START);
       final var added = controller.handle(Event.ADD_TIME);
@@ -40,7 +41,7 @@ final class ControllerTest {
   @Test
   void autonomousControllerCompletesTheCountdownWithoutManualTicks() throws InterruptedException {
     final var reports = new LinkedBlockingQueue<Transition>();
-    try (final var controller = new Controller(true, reports::add)) {
+    try (final var controller = new Controller(Mode.SAFE, true, reports::add)) {
       assertEquals(controller.handle(Event.ADD_TIME), reports.remove());
       assertEquals(controller.handle(Event.ADD_TIME), reports.remove());
       assertEquals(controller.handle(Event.START), reports.remove());
@@ -52,11 +53,24 @@ final class ControllerTest {
     }
   }
 
+  /** In unsafe mode, opening the door does not stop autonomous countdown. */
+  @Test
+  void unsafeAutonomousCountdownCanFinishWithTheDoorOpen() throws InterruptedException {
+    final var reports = new LinkedBlockingQueue<Transition>();
+    try (final var controller = new Controller(Mode.UNSAFE, true, reports::add)) {
+      assertEquals(controller.handle(Event.ADD_TIME), reports.remove());
+      assertEquals(controller.handle(Event.START), reports.remove());
+      assertEquals(controller.handle(Event.OPEN_DOOR), reports.remove());
+      assertEquals(new Transition(new State(Door.OPEN, Heat.OFF, 0), Outcome.ACCEPTED),
+          reports.poll(5, SECONDS));
+    }
+  }
+
   /** Closing during active heating ends the controller lifecycle, even with a tick pending. */
   @Test
   void closingAnActiveControllerStopsAcceptingRequests() {
     final var reports = new LinkedBlockingQueue<Transition>();
-    final var controller = new Controller(true, reports::add);
+    final var controller = new Controller(Mode.SAFE, true, reports::add);
     try (controller) {
       controller.handle(Event.ADD_TIME);
       controller.handle(Event.START);

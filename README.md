@@ -1,6 +1,6 @@
 # Microwave controller
 
-A line-based Java 25 simulation of the safe TLA+ microwave model. It models the
+A Java 25 console simulation of the TLA+ microwave model. It models the
 **heat command**; it does not control or measure a physical oven. The Java version
 selects the closed-door initial state and raises the model's time limit from 60
 to 99 seconds. Initially heat is off and time is zero.
@@ -13,13 +13,19 @@ after changing the source.
 
 ```sh
 ./gradlew installDist
-./build/install/microwave-java/bin/microwave-java         # manual ticking (default)
-./build/install/microwave-java/bin/microwave-java --auto  # autonomous ticking
+./build/install/microwave-java/bin/microwave-java                # unsafe, manual ticks
+./build/install/microwave-java/bin/microwave-java --safe         # safe, manual ticks
+./build/install/microwave-java/bin/microwave-java --safe --auto  # safe, autonomous ticks
 ./gradlew test
 ```
 
 On Windows, use `gradlew.bat installDist` and
 `build\install\microwave-java\bin\microwave-java.bat`.
+
+By default, the simulation disables both door interlocks: heating can start
+with the door open and opening the door does not stop heating. Use `--safe`
+to enable both interlocks. The startup banner reports the selected mode, and
+`--auto` works independently of `--safe`.
 
 In an interactive macOS or Linux terminal with `stty`, press a command key and
 it takes effect immediately, without Enter. On Windows, in IDE consoles without
@@ -32,27 +38,29 @@ does not print the state again.
 | Key | Event | Behavior |
 | --- | --- | --- |
 | `a` | Add time (`IncTime`) | Adds one second if heat is off and time is below 99. The door may be open. |
-| `s` | Start | Starts heating if the door is closed, heat is off, and time is positive. |
-| `o` | Open door | Stops heating and preserves the remaining time. |
-| `c` | Close door | Closes the door without restarting heating. |
+| `s` | Start | Starts heating if heat is off and time is positive. In safe mode, the door must also be closed. |
+| `o` | Open door | Opens the door and preserves the remaining time. Only safe mode stops heating. |
+| `c` | Close door | Closes the door without changing heat or time. |
 | `r` | Reset (`Cancel`) | Stops heating and clears the time without moving the door. |
 | `t` | Tick (manual only) | Subtracts one second while heating. The final tick also stops heating. |
 | `h` | Help | Shows available commands. |
 | `q` | Quit | Ends the session; EOF also quits. |
 
-For a reproducible manual run, try `a`, `s`, `o`, `s`, `c`, `s`, `t`, `q`:
+For a reproducible comparison, run the same commands with and without `--safe`:
 
 ```sh
-printf 'a\ns\no\ns\nc\ns\nt\nq\n' | ./build/install/microwave-java/bin/microwave-java
+printf 'a\ns\no\ns\nt\nq\n' | ./build/install/microwave-java/bin/microwave-java
+printf 'a\ns\no\ns\nt\nq\n' | ./build/install/microwave-java/bin/microwave-java --safe
 ```
 
-The second `s` is rejected because the door is open. Closing it just makes a
-new start possible; the final tick brings the time to zero and turns heat off.
+Without `--safe`, opening the door leaves heat running and the tick finishes
+the countdown. With `--safe`, opening the door stops heat immediately, the
+second `s` is rejected because the door is open, and time remains at one second.
 
 In manual mode, heating can persist indefinitely if no ticks are supplied. In
 autonomous mode, the first tick is scheduled one second after starting, with
-another scheduled after each tick that leaves heating on. Opening the door or
-resetting cancels the pending tick; restarting begins a fresh interval. Tick
+another scheduled after each tick that leaves heating on. Reset cancels the
+pending tick, as does opening the door in safe mode; restarting begins a fresh interval. Tick
 delivery depends on the scheduler and is not a real-time guarantee. Timer output
 may appear while you are typing a command.
 
@@ -63,11 +71,11 @@ may appear while you are typing a command.
   `TerminalInput` handles keystrokes or lines; `Main` prints the actual state.
 - SLF4J with `slf4j-simple` logs each attempted event and its before/after state
   at `DEBUG` on stderr when enabled. These are diagnostics, not a verification trace.
-- JUnit examples cover typical histories. An exhaustive test checks all 299 valid
+- JUnit examples cover both modes. An exhaustive test checks all 299 safe
   states against all six events (1,794 pairs), including invariants, event effects,
   and preservation on rejection. These one-step checks do not prove scheduler progress.
 
-| ID | Requirement |
+| ID | Requirement (`--safe` enforces the door-safety requirements) |
 | --- | --- |
 | MW1–MW3 | Heat is off when the door is open; running heat requires positive time; time stays in 0–99. |
 | MW4–MW6 | Opening stops heat and preserves time; closing never starts heat; reset stops heat and clears time without moving the door. |
