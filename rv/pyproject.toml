@@ -1,0 +1,10 @@
+[project]
+name = "microwave-rv"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "pycontract @ git+https://github.com/pyrv/pycontract.git@e378eed38699bcff33e2ae71426e6b161690cdfa",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10"]

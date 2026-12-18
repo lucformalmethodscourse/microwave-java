@@ -2,7 +2,7 @@
 
 When invoked with `--trace <file>`, [`TraceWriter`](../src/main/java/microwave/TraceWriter.java)
 writes one JSON object per line (JSON Lines, UTF-8) for offline runtime
-verification in `microwave-rv`.
+verification in [`rv/`](../rv/).
 
 ## Schema (`schemaVersion: 1`)
 

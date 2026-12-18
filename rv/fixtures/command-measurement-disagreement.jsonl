@@ -1,0 +1,3 @@
+{"door":"CLOSED","commanded":"OFF","measured":"OFF"}
+{"door":"CLOSED","commanded":"RUNNING","measured":"RUNNING"}
+{"door":"OPEN","commanded":"OFF","measured":"RUNNING"}

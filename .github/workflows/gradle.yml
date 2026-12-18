@@ -35,3 +35,5 @@ jobs:
         run: uv run --project acceptance --locked --python 3.13 pytest acceptance/test_cli.py
       - name: Test interactive terminal behavior
         run: uv run --project acceptance --locked --python 3.13 pytest acceptance/test_terminal.py
+      - name: Run offline runtime verification (PyContract)
+        run: uv run --project rv --locked --python 3.13 pytest rv

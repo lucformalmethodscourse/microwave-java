@@ -5,3 +5,6 @@
 /acceptance/.venv/
 /acceptance/.pytest_cache/
 /acceptance/__pycache__/
+/rv/.venv/
+/rv/.pytest_cache/
+/rv/__pycache__/

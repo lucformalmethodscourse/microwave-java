@@ -695,7 +695,7 @@ I would proceed in this order:
 | E1.3 | JSON Lines execution recording | 8 | ✅ Complete (`TraceWriter`, `--trace <file>`, JUnit & CLI acceptance tests) |
 | E1.4 | valid8j pilot and executable contracts | 8 | ✅ Complete (`valid8j 2.1.7` pilot passed on JDK 25; `Contracts`, `--contracts`, timer propagation, exit code 3) |
 | E1.5 | Correspondence, reading guide, evidence matrix | 3, 5, 6, 7, 9 | ✅ Complete (`doc/{requirements,correspondence,traces}.md`, reading guide in `README.md`) |
-| **E2** | Offline PyContract replay and independent measurement fixtures | 8, 9 | Next (Separate `microwave-rv` project) |
+| E2 | Offline PyContract replay and independent measurement fixtures | 8, 9 | ✅ Complete (housed in [`rv/`](../../rv/) for single-repo coherence and low cognitive load) |
 
 I would make E1.3 and E1.4 independent enough that difficulties adopting valid8j would not delay the offline runtime verification work.
 

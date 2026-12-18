@@ -122,6 +122,18 @@ The redirected tests reuse [plain-text scenarios](scenarios/) (`normal-countdown
 | Stateful controller & scheduling (Ch. 7–8) | [`Controller.java`](src/main/java/microwave/Controller.java), [`ControllerTest.java`](src/test/java/microwave/ControllerTest.java) |
 | Online design by contract (Ch. 8) | [`Contracts.java`](src/main/java/microwave/Contracts.java), [`ContractsTest.java`](src/test/java/microwave/ContractsTest.java) |
 | Execution traces & observation semantics (Ch. 8) | [`TraceWriter.java`](src/main/java/microwave/TraceWriter.java), [`doc/traces.md`](doc/traces.md) |
+| Offline runtime verification with PyContract (Ch. 8) | [`rv/`](rv/) (`monitors.py`, `replay.py`, `fixtures/`) |
+
+## Offline runtime verification (PyContract)
+
+[`rv/`](rv/) replays recorded `schemaVersion: 1` JSON Lines traces and
+synthetic command-vs.-measurement fixtures using PyContract (`pyrv/pycontract`):
+
+```sh
+./gradlew installDist
+uv run --project rv --locked --python 3.13 pytest rv
+uv run --project rv --locked --python 3.13 python rv/replay.py --samples rv/fixtures/command-measurement-disagreement.jsonl
+```
 
 ## Code and evidence
 
