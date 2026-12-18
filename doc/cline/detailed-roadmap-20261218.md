@@ -25,7 +25,7 @@ The existing implementation already provides a substantial foundation.
 | Basic GitHub Actions CI | ✅ |
 | Python redirected-input and pseudo-terminal suites for the installed launcher | Added in E1.1a–b |
 | Partially safe implementation | ✅ |
-| Property-based testing with jqwik | ⬜ |
+| Property-based testing with jqwik | ✅ |
 | Named, reproducible textbook scenarios | ✅ |
 | Structured execution recording | ⬜ |
 | Executable design by contract | ⬜ |
@@ -43,7 +43,7 @@ Keep [`Transitions`](../../src/main/java/microwave/Transitions.java) pure: it co
 | 1. Overview | Introduce safety, liveness, and counterexamples | Reproducible demonstrations |
 | 2. Software engineering | Requirements, implementation defects, evidence | Requirement traceability and non-vacuity |
 | 3. Foundations | States, transitions, invariants, induction | Document abstraction and reachability |
-| 4. Testing | Examples, exhaustive testing, black-box acceptance, generated histories | **jqwik properties and counterexample shrinking** |
+| 4. Testing | Examples, exhaustive testing, black-box acceptance, generated histories | Complete (`TransitionProperties` and `demoFailingProperties`) |
 | 5. Theorem proving | Prove safety of an abstract microwave | Document correspondence with Lean |
 | 6. Specification | State constraints and permitted relationships | Little or no Java development |
 | 7. Model checking | Safety, partial repairs, stuttering, fairness | Model correspondence with TLA+ (`--partially-safe` and scenarios complete) |
@@ -689,8 +689,8 @@ I would proceed in this order:
 | E1.1a | Python smoke and CLI acceptance tests | 2, 4 | Implemented; passed locally on macOS |
 | E1.1b | Python pseudo-terminal regression tests | 2, 4 | Implemented; passed locally on macOS; Ubuntu CI pending |
 | E1.1c | Partially safe variant and completed shared scenario catalog | 1, 2, 4, 7 | ✅ Complete (passed locally on macOS; Ubuntu CI pending) |
-| **E1.2** | jqwik generated histories and shrinking | 4 | Next (Medium) |
-| **E1.3** | JSON Lines execution recording | 8 | Medium |
+| E1.2 | jqwik generated histories and shrinking | 4 | ✅ Complete (normal CI green; `demoFailingProperties` shrinks `UNSAFE` and `PARTIALLY_SAFE`) |
+| **E1.3** | JSON Lines execution recording | 8 | Next (Medium) |
 | **E1.4** | valid8j pilot and executable contracts | 8 | Medium |
 | **E1.5** | Correspondence, reading guide, evidence matrix | 3, 5, 6, 7, 9 | Small |
 | E2 | Offline PyContract replay and independent measurement fixtures | 8, 9 | Separate `microwave-rv` project |

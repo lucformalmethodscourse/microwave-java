@@ -109,6 +109,11 @@ The redirected tests reuse [plain-text scenarios](scenarios/) (`normal-countdown
   An exhaustive test checks all 299 safe states against all six events (1,794
   pairs), including invariants, event effects, and preservation on rejection.
   These one-step checks do not prove scheduler progress.
+- `TransitionProperties` uses jqwik to check generated event histories across all
+  three modes (common invariants, transition laws, bounded countdown progress,
+  and `SAFE` door safety). Deliberately failing shrinking demos for `UNSAFE`
+  and `PARTIALLY_SAFE` are excluded from `./gradlew test` and can be run
+  explicitly with `./gradlew demoFailingProperties`.
 
 | ID | Requirement (`--safe` enforces the door-safety requirements) |
 | --- | --- |

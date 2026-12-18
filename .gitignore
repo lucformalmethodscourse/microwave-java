@@ -1,6 +1,7 @@
 /.gradle/
 /build/
 /.metals/
+/.jqwik-database
 /acceptance/.venv/
 /acceptance/.pytest_cache/
 /acceptance/__pycache__/
