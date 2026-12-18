@@ -7,17 +7,25 @@ to 99 seconds. Initially heat is off and time is zero.
 
 ## Run and test
 
-Use JDK 25 and the included Gradle wrapper (`gradlew.bat` on Windows).
+Use JDK 25. Build the launcher with the included Gradle wrapper, then run the
+application directly—Gradle does not stay in the loop. Re-run `installDist`
+after changing the source.
 
 ```sh
+./gradlew installDist
+./build/install/microwave-java/bin/microwave-java         # manual ticking (default)
+./build/install/microwave-java/bin/microwave-java --auto  # autonomous ticking
 ./gradlew test
-./gradlew build
-./gradlew -q run                 # manual ticking (default)
-./gradlew -q run --args="--auto"  # autonomous ticking
 ```
 
-Enter one command per line. Commands are case-insensitive; surrounding spaces
-are ignored. The console shows the initial state, each changed state, and an
+On Windows, use `gradlew.bat installDist` and
+`build\install\microwave-java\bin\microwave-java.bat`.
+
+In an interactive macOS or Linux terminal with `stty`, press a command key and
+it takes effect immediately, without Enter. On Windows, in IDE consoles without
+a terminal, or with redirected input, enter one command per line. The help
+header tells you which mode is active. Commands are case-insensitive.
+The console shows the initial state, each changed state, and an
 explanation for each rejected request. An accepted request that changes nothing
 does not print the state again.
 
@@ -35,7 +43,7 @@ does not print the state again.
 For a reproducible manual run, try `a`, `s`, `o`, `s`, `c`, `s`, `t`, `q`:
 
 ```sh
-printf 'a\ns\no\ns\nc\ns\nt\nq\n' | ./gradlew -q run
+printf 'a\ns\no\ns\nc\ns\nt\nq\n' | ./build/install/microwave-java/bin/microwave-java
 ```
 
 The second `s` is rejected because the door is open. Closing it just makes a
@@ -52,7 +60,7 @@ may appear while you are typing a command.
 
 - `Microwave` is the functional core: immutable state, explicit outcomes, and a
   pure `step` function. `Controller` serializes console requests and timer ticks.
-  `Main` handles line input and prints the actual state.
+  `TerminalInput` handles keystrokes or lines; `Main` prints the actual state.
 - SLF4J with `slf4j-simple` logs each attempted event and its before/after state
   at `DEBUG` on stderr when enabled. These are diagnostics, not a verification trace.
 - JUnit examples cover typical histories. An exhaustive test checks all 299 valid

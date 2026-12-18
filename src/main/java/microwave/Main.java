@@ -1,15 +1,13 @@
 package microwave;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.util.Locale;
 import microwave.Microwave.Event;
 import microwave.Microwave.Outcome;
 import microwave.Microwave.State;
 import microwave.Microwave.Transition;
 
-/** Line-oriented adapter for a simulated microwave; only domain events reach the controller. */
+/** Console adapter for a simulated microwave; only domain events reach the controller. */
 public final class Main {
   private Main() {}
 
@@ -22,15 +20,15 @@ public final class Main {
     }
 
     final var autonomous = args.length == 1;
-    System.out.println("Microwave Controller");
-    System.out.println(autonomous ? "Timer: autonomous (1 second)" : "Timer: manual");
-    printHelp(autonomous);
-    printState(Microwave.initialState());
-
-    try (final var input = new BufferedReader(new InputStreamReader(System.in));
+    try (final var input = new TerminalInput();
          final var controller = new Controller(autonomous, Main::report)) {
-      for (var line = input.readLine(); line != null; line = input.readLine()) {
-        switch (line.strip().toLowerCase(Locale.ROOT)) {
+      System.out.println("Microwave Controller");
+      System.out.println(autonomous ? "Timer: autonomous (1 second)" : "Timer: manual");
+      printHelp(autonomous, input.singleKeys());
+      printState(Microwave.initialState());
+
+      for (var command = input.readCommand(); command != null; command = input.readCommand()) {
+        switch (command.strip().toLowerCase(Locale.ROOT)) {
           case "a" -> controller.handle(Event.ADD_TIME);
           case "s" -> controller.handle(Event.START);
           case "o" -> controller.handle(Event.OPEN_DOOR);
@@ -40,7 +38,7 @@ public final class Main {
             if (autonomous) System.out.println("Manual ticks are unavailable in autonomous mode.");
             else controller.handle(Event.TICK);
           }
-          case "h" -> printHelp(autonomous);
+          case "h" -> printHelp(autonomous, input.singleKeys());
           case "q" -> { return; }
           case "" -> { /* Blank input is not a command. */ }
           default -> System.out.println("Unknown command. Enter h for help.");
@@ -50,9 +48,9 @@ public final class Main {
   }
 
   /** Lists the available inputs; a terminal refresh is never a microwave event. */
-  private static void printHelp(final boolean autonomous) {
+  private static void printHelp(final boolean autonomous, final boolean singleKeys) {
+    System.out.println(singleKeys ? "Press a command key (no Enter):" : "Enter one command per line:");
     System.out.print("""
-        Enter one command per line:
           [a] Add time    [s] Start    [o] Open door
           [c] Close door  [r] Reset    [h] Help    [q] Quit
         """);
