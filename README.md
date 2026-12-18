@@ -100,6 +100,29 @@ The redirected tests reuse [plain-text scenarios](scenarios/) (`normal-countdown
 ./build/install/microwave-java/bin/microwave-java --safe < scenarios/unsafe-opening.txt
 ```
 
+## Exit codes
+
+| Code | Meaning |
+|---:|---|
+| `0` | Normal session termination (quit or EOF) |
+| `1` | I/O or session error (e.g., unwritable `--trace` file) |
+| `2` | Invalid or conflicting CLI flags |
+| `3` | Runtime contract violation (`--contracts`) |
+
+## Reading guide
+
+| Topic / Chapters | Start here |
+|---|---|
+| Interactive exploration (Ch. 1–2) | [`README.md`](README.md), [`scenarios/`](scenarios/) |
+| Requirements & evidence matrix (Ch. 2, 9) | [`doc/requirements.md`](doc/requirements.md) |
+| State-transition system (Ch. 3) | [`Transitions.java`](src/main/java/microwave/Transitions.java) |
+| Example, exhaustive, & jqwik testing (Ch. 4) | [`TransitionsTest.java`](src/test/java/microwave/TransitionsTest.java), [`TransitionProperties.java`](src/test/java/microwave/TransitionProperties.java) |
+| Black-box & terminal acceptance (Ch. 2, 4) | [`acceptance/`](acceptance/) |
+| Model correspondence: Lean, Alloy, TLA+ (Ch. 3, 5–7) | [`doc/correspondence.md`](doc/correspondence.md) |
+| Stateful controller & scheduling (Ch. 7–8) | [`Controller.java`](src/main/java/microwave/Controller.java), [`ControllerTest.java`](src/test/java/microwave/ControllerTest.java) |
+| Online design by contract (Ch. 8) | [`Contracts.java`](src/main/java/microwave/Contracts.java), [`ContractsTest.java`](src/test/java/microwave/ContractsTest.java) |
+| Execution traces & observation semantics (Ch. 8) | [`TraceWriter.java`](src/main/java/microwave/TraceWriter.java), [`doc/traces.md`](doc/traces.md) |
+
 ## Code and evidence
 
 - `Transitions` is the functional core: immutable state, explicit outcomes, and a

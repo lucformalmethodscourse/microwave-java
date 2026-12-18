@@ -29,8 +29,8 @@ The existing implementation already provides a substantial foundation.
 | Named, reproducible textbook scenarios | ✅ |
 | Structured execution recording | ✅ |
 | Executable design by contract | ✅ |
-| Cross-representation correspondence documentation | ⬜ |
-| Chapter-oriented reading guide | ⬜ |
+| Cross-representation correspondence documentation | ✅ |
+| Chapter-oriented reading guide | ✅ |
 
 E1.0 is complete at `f031b26`: Java 25, Gradle 9.3.0, JUnit Jupiter 5.11.4, SLF4J 2.0.17, and 13 passing Java tests, including the exhaustive 1,794-pair safe-mode check. Python 3.13 is the standard baseline for external acceptance and analysis tooling (`acceptance/.python-version` and `requires-python = ">=3.13"`). macOS pseudo-terminal checks verified immediate keys, ignored special keys, autonomous ticking, and restoration after normal exit or SIGINT. Redirected input remained line-based and warning-free. Linux interactive coverage is configured in CI but has not yet been verified; Windows interactive JLine remains unverified. Neither is a prerequisite for the remaining textbook work.
 
@@ -561,14 +561,16 @@ Once the implementation work is complete, I would add a deliberately small amoun
 
 | Topic | Start here |
 |---|---|
-| Interactive investigation | README |
+| Interactive investigation | `README.md` |
+| Requirements & evidence matrix | [`doc/requirements.md`](../requirements.md) |
+| Model correspondence (Lean, Alloy, TLA+) | [`doc/correspondence.md`](../correspondence.md) |
 | State-transition systems | `Transitions.java` |
 | Example-based and exhaustive testing | `TransitionsTest.java` |
 | User-visible acceptance and terminal behavior | `acceptance/` |
-| Property-based testing | `TransitionProperties.java` (planned) |
+| Property-based testing | `TransitionProperties.java` |
 | Stateful execution | `Controller.java` |
-| Executable specifications | `Contracts.java` (conditional on pilot) |
-| Observations and runtime verification | `TraceWriter.java` (planned) |
+| Executable specifications | `Contracts.java` |
+| Observations and runtime verification | `TraceWriter.java`, [`doc/traces.md`](../traces.md) |
 | Reproducible investigations | `scenarios/` |
 
 This supports our earlier decision to keep the implementation in one repository while allowing students to engage with different subsets of it.
@@ -692,8 +694,8 @@ I would proceed in this order:
 | E1.2 | jqwik generated histories and shrinking | 4 | ✅ Complete (normal CI green; `demoFailingProperties` shrinks `UNSAFE` and `PARTIALLY_SAFE`) |
 | E1.3 | JSON Lines execution recording | 8 | ✅ Complete (`TraceWriter`, `--trace <file>`, JUnit & CLI acceptance tests) |
 | E1.4 | valid8j pilot and executable contracts | 8 | ✅ Complete (`valid8j 2.1.7` pilot passed on JDK 25; `Contracts`, `--contracts`, timer propagation, exit code 3) |
-| **E1.5** | Correspondence, reading guide, evidence matrix | 3, 5, 6, 7, 9 | Next (Small) |
-| E2 | Offline PyContract replay and independent measurement fixtures | 8, 9 | Separate `microwave-rv` project |
+| E1.5 | Correspondence, reading guide, evidence matrix | 3, 5, 6, 7, 9 | ✅ Complete (`doc/{requirements,correspondence,traces}.md`, reading guide in `README.md`) |
+| **E2** | Offline PyContract replay and independent measurement fixtures | 8, 9 | Next (Separate `microwave-rv` project) |
 
 I would make E1.3 and E1.4 independent enough that difficulties adopting valid8j would not delay the offline runtime verification work.
 
