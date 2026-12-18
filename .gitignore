@@ -1,3 +1,6 @@
 /.gradle/
 /build/
 /.metals/
+/acceptance/.venv/
+/acceptance/.pytest_cache/
+/acceptance/__pycache__/

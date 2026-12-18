@@ -1,4 +1,4 @@
-# Build and test the simulation without starting the interactive console.
+# Build the simulation and exercise its installed launcher without a human operator.
 name: Java CI with Gradle
 
 on:
@@ -25,4 +25,13 @@ jobs:
           distribution: temurin
           java-version: '25'
       - name: Build and test
-        run: ./gradlew --no-daemon --console=plain build
+        run: ./gradlew --no-daemon --console=plain build installDist
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest-known
+          require-checksums: true
+      - name: Test redirected input and CLI behavior
+        run: uv run --project acceptance --locked --python 3.12 pytest acceptance/test_cli.py
+      - name: Test interactive terminal behavior
+        run: uv run --project acceptance --locked --python 3.12 pytest acceptance/test_terminal.py

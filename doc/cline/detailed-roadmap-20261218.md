@@ -1,6 +1,6 @@
-We're actually quite far along. Having reviewed the current Java implementation alongside the pertinent textbook chapters and the existing TLA+ model, I think we have **four substantive development increments remaining**, followed by a consolidation and documentation pass.
+# Microwave Java evolution roadmap
 
-There is also one small enhancement I would now recommend that wasn't prominent in our previous roadmap: a **partially safe implementation**, corresponding directly to the intermediate TLA+ configuration.
+Evolve one Java simulation throughout the textbook. Use Git tags for teaching milestones rather than maintaining separate introductory and instrumented applications. Use Python here to test the installed application and in the separate `microwave-rv` project for offline PyContract analysis and independent measurement fixtures.
 
 # 1. Where we stand
 
@@ -11,17 +11,19 @@ The existing implementation already provides a substantial foundation.
 | Java 25 and Gradle Kotlin DSL | ✅ |
 | Immutable domain state | ✅ |
 | Pure transition function | ✅ |
+| Renamed pure core `Transitions`, with nested `Result`; `Controller` owns state and timing | ✅ |
 | Explicit acceptance and rejection outcomes | ✅ |
 | Unsafe implementation | ✅ |
 | Safe implementation | ✅ |
 | Manual ticking | ✅ |
 | Autonomous ticking | ✅ |
-| Immediate single-key console interaction | ✅ |
+| Direct installed launcher and immediate single-key input via JLine 4.7.1 FFM (replaces `stty`) | ✅ |
 | Scripted execution through standard input | ✅ |
 | SLF4J diagnostic logging | ✅ |
 | Example-based JUnit tests | ✅ |
 | Exhaustive one-step testing (1,794 pairs) | ✅ |
 | Basic GitHub Actions CI | ✅ |
+| Python redirected-input and pseudo-terminal suites for the installed launcher | Added in E1.1a–b |
 | Partially safe implementation | ⬜ |
 | Property-based testing with jqwik | ⬜ |
 | Named, reproducible textbook scenarios | ⬜ |
@@ -30,7 +32,9 @@ The existing implementation already provides a substantial foundation.
 | Cross-representation correspondence documentation | ⬜ |
 | Chapter-oriented reading guide | ⬜ |
 
-I would consider the basic application functionality complete. The remaining work is predominantly about turning the application into a **teaching and verification artifact**.
+E1.0 is complete at `f031b26`: Java 25, Gradle 9.3.0, JUnit Jupiter 5.11.4, SLF4J 2.0.17, and 13 passing Java tests, including the exhaustive 1,794-pair safe-mode check. macOS pseudo-terminal checks verified immediate keys, ignored special keys, autonomous ticking, and restoration after normal exit or SIGINT. Redirected input remained line-based and warning-free. Linux interactive coverage is configured in CI but has not yet been verified; Windows interactive JLine remains unverified. Neither is a prerequisite for the remaining textbook work.
+
+Keep [`Transitions`](../../src/main/java/microwave/Transitions.java) pure: it computes a `Result` (resulting state plus `Outcome`), with no contract, tracing, logging, terminal, or timing dependencies. [`Controller`](../../src/main/java/microwave/Controller.java) owns state, serializes requests and ticks, and schedules autonomous ticking. `Main` handles configuration and display; `TerminalInput` adapts keys or lines. Implementation mode, timer mode, trace recording, and contract checking are independent configuration choices.
 
 # 2. Chapter-by-chapter assessment
 
@@ -39,7 +43,7 @@ I would consider the basic application functionality complete. The remaining wor
 | 1. Overview | Introduce safety, liveness, and counterexamples | Reproducible demonstrations |
 | 2. Software engineering | Requirements, implementation defects, evidence | Requirement traceability and non-vacuity |
 | 3. Foundations | States, transitions, invariants, induction | Document abstraction and reachability |
-| 4. Testing | Examples, exhaustive testing, generated histories | **jqwik properties and counterexample shrinking** |
+| 4. Testing | Examples, exhaustive testing, black-box acceptance, generated histories | **jqwik properties and counterexample shrinking** |
 | 5. Theorem proving | Prove safety of an abstract microwave | Document correspondence with Lean |
 | 6. Specification | State constraints and permitted relationships | Little or no Java development |
 | 7. Model checking | Safety, partial repairs, stuttering, fairness | **Partially safe implementation and shared scenarios** |
@@ -48,16 +52,26 @@ I would consider the basic application functionality complete. The remaining wor
 
 The main implementation work is therefore concentrated in **Chapters 4, 7, and 8**.
 
-# 3. E1.1 — Complete the implementation variants and scenarios
+# 3. E1.1 — Acceptance coverage, implementation variants, and scenarios
+
+## E1.1a — Python CLI smoke and acceptance tests
+
+Use [pytest and uv](../../acceptance/pyproject.toml) to run the installed launcher through redirected stdin. Check startup, line input, exit status, diagnostics, normal countdown, and the two interlock counterexamples without mirroring the Java transition function. A passing characterization test for an unsafe variant means the intended counterexample is reproducible, not that the safety requirement holds. Java remains responsible for unit and controller integration checks; the black-box suite observes stdout, stderr, and process exit status. Gradle builds the distribution; CI runs Python separately.
+
+## E1.1b — Python pseudo-terminal regression tests
+
+Check immediate keys, ignored escape sequences, autonomous ticking without keyboard input, and restoration on quit, raw Ctrl-C/Ctrl-D, and external SIGINT. Keep the suite separate from redirected tests, with bounded waits and cleanup. Run it in the Ubuntu CI job; macOS is supported locally, and Windows interactive validation is separate. These checks are not scheduler or real-time guarantees.
+
+## E1.1c — Partially safe implementation and shared scenarios
 
 ## 3.1. Add the partially safe implementation
 
-Our current [Microwave.java](/Users/laufer/Work/teaching/cs335/microwave-java/src/main/java/microwave/Microwave.java) supports two configurations:
+The current [`Transitions`](../../src/main/java/microwave/Transitions.java) supports two configurations:
 
 - `UNSAFE`
 - `SAFE`
 
-But the [model checking chapter](/Users/laufer/Work/writing/lucformalmethodscourse/chapters/40-modelchecking.md) explicitly develops the model through an intermediate repair.
+The [model checking chapter](https://github.com/lucformalmethodscourse/lucformalmethodscourse.github.io/blob/main/chapters/40-modelchecking.md) develops the model through an intermediate repair.
 
 | Implementation | Guard Start | Stop heating upon opening |
 |---|:---:|:---:|
@@ -65,7 +79,7 @@ But the [model checking chapter](/Users/laufer/Work/writing/lucformalmethodscour
 | `PARTIALLY_SAFE` | Yes | No |
 | `SAFE` | Yes | Yes |
 
-This corresponds exactly to the two independent safety flags in our [TLA+ specification](/Users/laufer/Work/teaching/cs335/microwave-tla/Microwave.tla).
+This corresponds to `ImplementStartSafety` and `ImplementOpenDoorSafety` in the [TLA+ specification](https://github.com/lucformalmethodscourse/microwave-tla/blob/main/Microwave.tla).
 
 I would offer the following command-line configurations:
 
@@ -75,7 +89,7 @@ microwave-java --partially-safe
 microwave-java --safe
 ```
 
-All three remain independently compatible with `--auto`.
+All three remain independently compatible with `--auto`. Reject conflicting implementation flags. Use independently named Start and Open-door interlocks, preserve existing behavior in `UNSAFE` and `SAFE`, and extend both Java tests and the Python counterexample tests to show what the partial repair fixes and what it leaves broken.
 
 The pedagogical benefit is substantial for a very small implementation cost.
 
@@ -111,7 +125,7 @@ The partial implementation is particularly valuable because it prevents students
 
 ## 3.2. Establish named scenarios
 
-I would introduce a small collection of deterministic scenarios shared conceptually across all representations.
+The Python tests already use plain-text fixtures for `normal-countdown`, `unsafe-start`, and `unsafe-opening`. Complete the deterministic catalog and share the names and intended observations across representations, not a replay framework or duplicate transition rules.
 
 | Scenario | Commands | Principal observation |
 |---|---|---|
@@ -159,7 +173,7 @@ The same scenario names could subsequently appear in the TLA+, Lean, and Python 
 
 # 4. E1.2 — Property-based testing with jqwik
 
-**Principal beneficiary: [Chapter 4 — Testing](/Users/laufer/Work/writing/lucformalmethodscourse/chapters/30-testing.md).**
+**Principal beneficiary: [Chapter 4 — Testing](https://github.com/lucformalmethodscourse/lucformalmethodscourse.github.io/blob/main/chapters/30-testing.md).**
 
 This is the largest remaining gap in the introductory testing story.
 
@@ -277,11 +291,11 @@ We should distinguish ordinary regression properties from deliberately failing i
 | Regression tests confirming known counterexamples | Yes |
 | Deliberately failing property discovery demonstrations | Separate invocation |
 
-Students should be able to run an intentionally failing experiment without making the repository's ordinary build fail.
+Students should be able to run an intentionally failing experiment without making the repository's ordinary build fail. Document a reproducible shrinking demo, but do not require one particular minimal history. The test oracles should express requirements independently of the eventual contract checker.
 
 # 5. E1.3 — Structured execution recording
 
-**Principal beneficiary: [Chapter 8 — Runtime Verification](/Users/laufer/Work/writing/lucformalmethodscourse/chapters/50-rtverification.md).**
+**Principal beneficiary: [Chapter 8 — Runtime Verification](https://github.com/lucformalmethodscourse/lucformalmethodscourse.github.io/blob/main/chapters/50-rtverification.md).**
 
 This is the bridge to the Python runtime verification repository.
 
@@ -355,7 +369,7 @@ Our trace must include:
 
 It should not simply capture console output.
 
-Fortunately, [Controller.java](/Users/laufer/Work/teaching/cs335/microwave-java/src/main/java/microwave/Controller.java) already provides a natural instrumentation boundary before its display filtering.
+Instrument serialized domain events at [`Controller.handle`](../../src/main/java/microwave/Controller.java), after state commit and before display filtering. Record exactly one ordered event record per attempt, including rejections, accepted no-ops, and autonomous ticks. Help, unknown inputs, and quit are not domain events. Define versioned initialization, event, and termination records; specify how readers distinguish an explicit normal or abnormal termination from an incomplete trace with no termination record. Verify deterministic manual histories, common event ordering for both tick sources, and visible trace-write failures. Recording is opt-in and independent of contracts.
 
 ## 5.4. Keep independent measurements separate
 
@@ -365,11 +379,11 @@ The current Chapter 8 investigation asks whether a correct controller command es
 
 The answer depends on independent observations.
 
-For the initial implementation, we can provide:
+Java traces represent commanded heat, not independent physical measurements. For the initial implementation, provide:
 
 - Actual controller traces generated by Java.
-- Separate synthetic measurement fixtures supplied by the runtime verification repository.
-- Replay experiments comparing the two.
+- Separate synthetic measurement fixtures in `microwave-rv`.
+- Offline PyContract replay experiments in `microwave-rv` comparing the two.
 
 This keeps the distinction between command and measurement explicit without expanding the Java example into a physical appliance simulator.
 
@@ -387,11 +401,11 @@ Before incorporating the library throughout the example, I would verify:
 - Integration with JUnit 5.
 - Readable invariant violation diagnostics.
 - Readable transition postcondition diagnostics.
-- Predictable checked and unchecked execution.
+- Predictable activation with the installed launcher (including whether JVM assertions are needed) and predictable unchecked execution.
 - Correct behavior when violations occur in the autonomous timer.
 - Reasonable implementation size.
 
-The acceptance criterion should not merely be that the library works. It should be that using it improves the students' understanding of contracts.
+Proceed to integration only if the pilot gives reliable activation and clear, student-readable diagnostics, including on the timer path. Otherwise record the findings and defer integration; E1.3 and offline replay do not depend on valid8j.
 
 ## 6.2. Introduce named contract predicates
 
@@ -429,7 +443,7 @@ And independently:
 microwave-java --contracts --trace unsafe.jsonl
 ```
 
-The same requirements should be evaluated against all three implementation variants.
+The same requirements should be evaluated against all three implementation variants. At the serialized controller boundary, record a committed transition before any fail-fast contract check so the faulty observation survives offline. A timer-triggered violation must be visible to the session rather than trapped in a scheduled task; stop further work and report failure at the application boundary. Define the failure diagnostic, process exit status, and, when tracing is enabled, abnormal termination record. Test both manual and timer-triggered failure paths.
 
 This gives us a particularly nice demonstration:
 
@@ -467,7 +481,7 @@ What these chapters primarily need is a **documented correspondence between repr
 
 ## 7.1. Chapters 3 and 5 — Foundations and theorem proving
 
-The existing [Lean example in Chapter 5](/Users/laufer/Work/writing/lucformalmethodscourse/chapters/32-theoremproving.md) uses a timer-free abstraction.
+The [Lean example in Chapter 5](https://github.com/lucformalmethodscourse/lucformalmethodscourse.github.io/blob/main/chapters/32-theoremproving.md) uses a timer-free abstraction.
 
 We should document the projection:
 
@@ -500,7 +514,7 @@ A short document and perhaps a few illustrative tests should be sufficient. We d
 
 ## 7.2. Chapter 6 — Alloy
 
-The current [specification chapter](/Users/laufer/Work/writing/lucformalmethodscourse/chapters/35-specification.md) primarily uses other examples for relational modeling.
+The current [specification chapter](https://github.com/lucformalmethodscourse/lucformalmethodscourse.github.io/blob/main/chapters/35-specification.md) primarily uses other examples for relational modeling.
 
 I would not force the microwave into a major role here.
 
@@ -549,12 +563,13 @@ Once the implementation work is complete, I would add a deliberately small amoun
 | Topic | Start here |
 |---|---|
 | Interactive investigation | README |
-| State-transition systems | `Microwave.java` |
-| Example-based and exhaustive testing | `MicrowaveTest.java` |
-| Property-based testing | `MicrowaveProperties.java` |
+| State-transition systems | `Transitions.java` |
+| Example-based and exhaustive testing | `TransitionsTest.java` |
+| User-visible acceptance and terminal behavior | `acceptance/` |
+| Property-based testing | `TransitionProperties.java` (planned) |
 | Stateful execution | `Controller.java` |
-| Executable specifications | `Contracts.java` |
-| Observations and runtime verification | `TraceWriter.java` |
+| Executable specifications | `Contracts.java` (conditional on pilot) |
+| Observations and runtime verification | `TraceWriter.java` (planned) |
 | Reproducible investigations | `scenarios/` |
 
 This supports our earlier decision to keep the implementation in one repository while allowing students to engage with different subsets of it.
@@ -576,7 +591,7 @@ For example:
 
 This would be a **target coverage matrix**, not a claim that all of these investigations are already implemented.
 
-We should distinguish the nature and strength of the evidence behind each entry. A successful generated test, a reachability witness, an invariant proof, and a pending monitor obligation do not establish the same thing.
+In the delivered matrix, link to actual checks or artifacts and label planned, obtained, and out-of-scope evidence. Include black-box checks where the requirement is observable through the CLI. A successful generated test, a reachability witness, an invariant proof, and a pending monitor obligation do not establish the same thing. In particular, ending a `nonprogress` script while heating does not establish an infinite liveness violation.
 
 ## 8.3. Reproducibility
 
@@ -607,7 +622,14 @@ microwave-java/
 ├── gradlew
 ├── gradlew.bat
 ├── gradle/wrapper/
-├── docs/
+├── acceptance/
+│   ├── pyproject.toml
+│   ├── uv.lock
+│   ├── conftest.py
+│   ├── test_cli.py
+│   └── test_terminal.py
+├── doc/
+│   ├── cline/detailed-roadmap-20261218.md
 │   ├── requirements.md
 │   ├── correspondence.md
 │   └── traces.md
@@ -619,15 +641,15 @@ microwave-java/
 │   └── ...
 └── src/
     ├── main/java/microwave/
-    │   ├── Microwave.java
+    │   ├── Transitions.java
     │   ├── Controller.java
     │   ├── Main.java
     │   ├── TerminalInput.java
     │   ├── Contracts.java
     │   └── TraceWriter.java
     └── test/java/microwave/
-        ├── MicrowaveTest.java
-        ├── MicrowaveProperties.java
+        ├── TransitionsTest.java
+        ├── TransitionProperties.java
         ├── ControllerTest.java
         ├── ContractsTest.java
         └── TraceWriterTest.java
@@ -641,7 +663,8 @@ The functional core should remain very close to its present size.
 
 | Feature | Recommendation |
 |---|---|
-| TamboUI full-screen interface | Defer; current immediate-key console is already effective |
+| JLine 4.7.1 FFM | Adopted; replaces the hand-written `stty` adapter |
+| TamboUI full-screen interface | Defer until there is a concrete teaching benefit |
 | Additional application frameworks | Avoid |
 | OpenJML | Drop from the current roadmap |
 | Physical actuator simulation | Defer |
@@ -661,29 +684,25 @@ A richer TUI would be pleasant, but it would unlock comparatively little additio
 
 I would proceed in this order:
 
-| Phase | Deliverable | Chapters supported | Effort |
+| Phase | Deliverable | Chapters supported | Status / effort |
 |---|---|---|---|
 | E1.0 | Current executable controller | 1–4, 7 | ✅ Complete |
-| **E1.1** | Partially safe variant and shared scenarios | 1, 2, 7 | Small |
+| E1.1a | Python smoke and CLI acceptance tests | 2, 4 | Implemented; passed locally on macOS |
+| E1.1b | Python pseudo-terminal regression tests | 2, 4 | Implemented; passed locally on macOS; Ubuntu CI pending |
+| **E1.1c** | Partially safe variant and completed shared scenario catalog | 1, 2, 4, 7 | Next |
 | **E1.2** | jqwik generated histories and shrinking | 4 | Medium |
 | **E1.3** | JSON Lines execution recording | 8 | Medium |
 | **E1.4** | valid8j pilot and executable contracts | 8 | Medium |
 | **E1.5** | Correspondence, reading guide, evidence matrix | 3, 5, 6, 7, 9 | Small |
-| E2 | Python/PyContract companion repository | 8, 9 | Separate project |
+| E2 | Offline PyContract replay and independent measurement fixtures | 8, 9 | Separate `microwave-rv` project |
 
 I would make E1.3 and E1.4 independent enough that difficulties adopting valid8j would not delay the offline runtime verification work.
 
 ---
 
-# My recommendation
+# One counterexample across the textbook
 
-**Let's start with E1.1 — the partially safe implementation and shared scenarios.**
-
-It is a small, immediately useful refinement that brings the executable application into closer correspondence with the existing textbook and TLA+ model.
-
-It also establishes the counterexamples that will subsequently motivate the jqwik properties, executable contracts, and Python monitors.
-
-Ultimately, I would like us to be able to follow the same three-event history—
+After E1.1c, follow the same three-event history—
 
 ```text
 ADD_TIME → START → OPEN_DOOR
@@ -694,6 +713,7 @@ ADD_TIME → START → OPEN_DOOR
 | Investigation | What the student learns |
 |---|---|
 | Interactive execution | The defect is observable. |
+| Python acceptance test | The packaged application's displayed behavior matches the intended teaching variant. |
 | JUnit regression test | The defect is reproducible. |
 | jqwik | The defect is discoverable through generated histories. |
 | Mathematical induction | A correct transition must preserve the invariant. |
@@ -702,7 +722,3 @@ ADD_TIME → START → OPEN_DOOR
 | valid8j | The violation can be detected during execution. |
 | PyContract | The violation can be detected from recorded evidence. |
 | Synthesis | Each result has a different evidential scope. |
-
-That is an unusually coherent throughline for a formal methods textbook, and we're already well positioned to realize it.
-
-No files have been modified.

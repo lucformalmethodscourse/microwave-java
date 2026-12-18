@@ -65,6 +65,33 @@ pending tick, as does opening the door in safe mode; restarting begins a fresh i
 delivery depends on the scheduler and is not a real-time guarantee. Timer output
 may appear while you are typing a command.
 
+## Black-box acceptance tests
+
+The Python tests run the installed launcher as a subprocess. They check what a
+user can observe through input, output, and exit status, without calling Java
+classes or reimplementing the transition rules. The deliberately unsafe cases
+confirm that the documented counterexamples are still reproducible; they are
+not safety checks that the unsafe implementation is expected to pass.
+
+With `uv` installed, run from the repository root:
+
+```sh
+./gradlew installDist
+uv run --project acceptance --locked --python 3.12 pytest acceptance
+```
+
+Select `acceptance/test_cli.py` for redirected input only, or
+`acceptance/test_terminal.py` for the macOS/Linux pseudo-terminal checks. On
+Windows, use `gradlew.bat installDist`; the terminal suite is Unix-only. Python
+is not needed to build or run the Java application or its JUnit tests.
+
+The redirected tests reuse [plain-text scenarios](scenarios/). You can run them
+by hand, too:
+
+```sh
+./build/install/microwave-java/bin/microwave-java --safe < scenarios/unsafe-opening.txt
+```
+
 ## Code and evidence
 
 - `Transitions` is the functional core: immutable state, explicit outcomes, and a
