@@ -3,90 +3,77 @@ package microwave;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+import org.jline.terminal.Terminal;
+import org.jline.terminal.TerminalBuilder;
+import org.jline.utils.NonBlockingReader;
 
-/** Reads single keys on supported terminals and leaves redirected input line-based. */
+/** Adapts a real terminal to immediate commands while keeping scripts line-oriented. */
 final class TerminalInput implements AutoCloseable {
-  private final BufferedReader input = new BufferedReader(new InputStreamReader(System.in));
-  private final Optional<String> savedMode;
-  private boolean restored;
+  private static final int ESCAPE = 0x1b;
+  private static final int ESCAPE_WAIT_MS = 50;
+  private static final int KEY_WAIT_MS = 250;
 
-  /** Tries noncanonical input only on an interactive terminal; no setup is required for scripts. */
-  TerminalInput() {
-    savedMode = enableSingleKeys();
-    if (singleKeys()) {
-      // Ctrl-C bypasses the normal resource close. Leave terminal restoration to a JVM hook there.
-      Runtime.getRuntime().addShutdownHook(new Thread(this::close, "restore-terminal"));
-    }
-  }
+  private final BufferedReader lines = new BufferedReader(new InputStreamReader(System.in));
+  private final Optional<Terminal> terminal = openTerminal();
 
-  /** Indicates whether the user can enter commands without pressing Enter. */
+  /** Indicates whether commands take effect without Enter. */
   boolean singleKeys() {
-    return savedMode.isPresent();
+    return terminal.isPresent();
   }
 
-  /** Returns one command, or null on EOF (including Ctrl-D in single-key mode). */
+  /** Reads a command; EOF, Ctrl-C, and Ctrl-D in raw mode end the session. */
   String readCommand() throws IOException {
-    if (!singleKeys()) return input.readLine();
+    if (!singleKeys()) return lines.readLine();
 
-    var key = input.read();
-    while (key == 0x1b) {
-      // Arrow and function keys often send CSI or SS3 sequences ending in a command letter.
-      key = input.read();
-      if (key == '[' || key == 'O') {
-        do {
-          key = input.read();
-        } while (key >= 0x20 && key <= 0x3f);
-        if (key < 0 || key == 4) return null;
-        if (key != 0x1b) key = input.read();
-      }
+    final var keys = terminal.orElseThrow().reader();
+    // An untimed read holds a JLine lock its shutdown hook needs to restore the terminal.
+    int key;
+    do {
+      key = keys.read(KEY_WAIT_MS);
+    } while (key == NonBlockingReader.READ_EXPIRED);
+    if (key == ESCAPE) {
+      skipEscapeSequence(keys);
+      return "";
     }
-    return key < 0 || key == 4 ? null : Character.toString(key);
+    return key < 0 || key == 3 || key == 4 ? null : Character.toString(key);
   }
 
-  /** Restores the original settings once, whether called by normal exit or JVM shutdown. */
-  @Override
-  public synchronized void close() {
-    if (restored || !singleKeys()) return;
-    restored = true;
-    try {
-      stty(savedMode.orElseThrow());
-    } catch (IOException exception) {
-      System.err.println("Could not restore terminal settings; try running 'stty sane'.");
-    }
+  /** Consumes a terminal key sequence without letting its trailing letters become commands. */
+  private static void skipEscapeSequence(final NonBlockingReader keys) throws IOException {
+    final var prefix = keys.read(ESCAPE_WAIT_MS);
+    if (prefix != '[' && prefix != 'O') return;
+
+    // CSI and SS3 encode parameters and intermediates before the terminating byte.
+    var key = keys.read(ESCAPE_WAIT_MS);
+    if (prefix == '[' && key == '[') key = keys.read(ESCAPE_WAIT_MS); // Linux console F1–F5.
+    while (key >= 0x20 && key <= 0x3f) key = keys.read(ESCAPE_WAIT_MS);
   }
 
-  /** Saves the entire mode before changing buffering and echo; signal handling stays enabled. */
-  private static Optional<String> enableSingleKeys() {
+  /** Leaves redirected streams alone and falls back if a real terminal cannot be opened. */
+  private static Optional<Terminal> openTerminal() {
     final var console = System.console();
-    final var os = System.getProperty("os.name");
-    if (console == null || !console.isTerminal() || !(os.startsWith("Mac") || os.equals("Linux"))) {
-      return Optional.empty();
-    }
+    if (console == null || !console.isTerminal()) return Optional.empty();
+
     try {
-      final var original = stty("-g");
-      if (original.isEmpty()) return Optional.empty();
-      stty("-icanon", "-echo", "min", "1", "time", "0");
-      return Optional.of(original);
-    } catch (IOException exception) {
+      final var terminal = TerminalBuilder.builder()
+          .provider(TerminalBuilder.PROP_PROVIDER_FFM)
+          .dumb(false)
+          .devTty(false)
+          // Let the JVM handle external signals so JLine's shutdown hook can restore the terminal.
+          .nativeSignals(false)
+          .graphemeCluster(false)
+          .build();
+      terminal.enterRawMode();
+      return Optional.of(terminal);
+    } catch (IOException | IllegalStateException unsupportedTerminal) {
       return Optional.empty();
     }
   }
 
-  /** Applies settings to inherited stdin rather than the subprocess's default pipe. */
-  private static String stty(final String... arguments) throws IOException {
-    final var builder = new ProcessBuilder("stty");
-    builder.command().addAll(java.util.List.of(arguments));
-    final var process = builder.redirectInput(ProcessBuilder.Redirect.INHERIT)
-        .redirectError(ProcessBuilder.Redirect.DISCARD).start();
-    try (final var output = process.getInputStream()) {
-      final var result = new String(output.readAllBytes(), StandardCharsets.US_ASCII).strip();
-      if (process.waitFor() != 0) throw new IOException("stty failed");
-      return result;
-    } catch (InterruptedException exception) {
-      Thread.currentThread().interrupt();
-      throw new IOException("stty interrupted", exception);
-    }
+  /** Closing the JLine terminal restores its original settings. */
+  @Override
+  public void close() throws IOException {
+    if (singleKeys()) terminal.orElseThrow().close();
   }
 }

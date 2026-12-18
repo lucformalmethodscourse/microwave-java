@@ -27,10 +27,11 @@ with the door open and opening the door does not stop heating. Use `--safe`
 to enable both interlocks. The startup banner reports the selected mode, and
 `--auto` works independently of `--safe`.
 
-In an interactive macOS or Linux terminal with `stty`, press a command key and
-it takes effect immediately, without Enter. On Windows, in IDE consoles without
-a terminal, or with redirected input, enter one command per line. The help
-header tells you which mode is active. Commands are case-insensitive.
+In a terminal supported by JLine, press a command key and it takes effect
+immediately, without Enter. The installed launcher configures native access
+for JLine's FFM terminal provider. With redirected input or an unsupported
+console, enter one command per line. The help header tells you which mode is
+active. Commands are case-insensitive.
 The console shows the initial state, each changed state, and an
 explanation for each rejected request. An accepted request that changes nothing
 does not print the state again.
