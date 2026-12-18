@@ -7,13 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
-import microwave.Microwave.Door;
-import microwave.Microwave.Event;
-import microwave.Microwave.Heat;
-import microwave.Microwave.Mode;
-import microwave.Microwave.Outcome;
-import microwave.Microwave.State;
-import microwave.Microwave.Transition;
+import microwave.Transitions.Door;
+import microwave.Transitions.Event;
+import microwave.Transitions.Heat;
+import microwave.Transitions.Mode;
+import microwave.Transitions.Outcome;
+import microwave.Transitions.Result;
+import microwave.Transitions.State;
 import org.junit.jupiter.api.Test;
 
 /** Tests the stateful shell's reporting and ability to supply ticks without console input. */
@@ -21,7 +21,7 @@ final class ControllerTest {
   /** Unchanged successes aren't displayed, but expected rejections still reach the display. */
   @Test
   void manualControllerReportsChangesAndRejectionsInOrder() {
-    final var reports = new ArrayList<Transition>();
+    final var reports = new ArrayList<Result>();
     try (final var controller = new Controller(Mode.SAFE, false, reports::add)) {
       final var noChange = controller.handle(Event.CLOSE_DOOR);
       final var rejected = controller.handle(Event.START);
@@ -32,7 +32,7 @@ final class ControllerTest {
       assertEquals(Outcome.ACCEPTED, noChange.outcome());
       assertEquals(Outcome.NO_TIME, rejected.outcome());
       assertEquals(new State(Door.CLOSED, Heat.RUNNING, 1), started.state());
-      assertEquals(Microwave.initialState(), finished.state());
+      assertEquals(Transitions.initialState(), finished.state());
       assertEquals(List.of(rejected, added, started, finished), reports);
     }
   }
@@ -40,15 +40,15 @@ final class ControllerTest {
   /** Waits for ordered reports rather than assuming the scheduler fires at exact wall-clock times. */
   @Test
   void autonomousControllerCompletesTheCountdownWithoutManualTicks() throws InterruptedException {
-    final var reports = new LinkedBlockingQueue<Transition>();
+    final var reports = new LinkedBlockingQueue<Result>();
     try (final var controller = new Controller(Mode.SAFE, true, reports::add)) {
       assertEquals(controller.handle(Event.ADD_TIME), reports.remove());
       assertEquals(controller.handle(Event.ADD_TIME), reports.remove());
       assertEquals(controller.handle(Event.START), reports.remove());
 
-      assertEquals(new Transition(new State(Door.CLOSED, Heat.RUNNING, 1), Outcome.ACCEPTED),
+      assertEquals(new Result(new State(Door.CLOSED, Heat.RUNNING, 1), Outcome.ACCEPTED),
           reports.poll(5, SECONDS));
-      assertEquals(new Transition(Microwave.initialState(), Outcome.ACCEPTED),
+      assertEquals(new Result(Transitions.initialState(), Outcome.ACCEPTED),
           reports.poll(5, SECONDS));
     }
   }
@@ -56,12 +56,12 @@ final class ControllerTest {
   /** In unsafe mode, opening the door does not stop autonomous countdown. */
   @Test
   void unsafeAutonomousCountdownCanFinishWithTheDoorOpen() throws InterruptedException {
-    final var reports = new LinkedBlockingQueue<Transition>();
+    final var reports = new LinkedBlockingQueue<Result>();
     try (final var controller = new Controller(Mode.UNSAFE, true, reports::add)) {
       assertEquals(controller.handle(Event.ADD_TIME), reports.remove());
       assertEquals(controller.handle(Event.START), reports.remove());
       assertEquals(controller.handle(Event.OPEN_DOOR), reports.remove());
-      assertEquals(new Transition(new State(Door.OPEN, Heat.OFF, 0), Outcome.ACCEPTED),
+      assertEquals(new Result(new State(Door.OPEN, Heat.OFF, 0), Outcome.ACCEPTED),
           reports.poll(5, SECONDS));
     }
   }
@@ -69,7 +69,7 @@ final class ControllerTest {
   /** Closing during active heating ends the controller lifecycle, even with a tick pending. */
   @Test
   void closingAnActiveControllerStopsAcceptingRequests() {
-    final var reports = new LinkedBlockingQueue<Transition>();
+    final var reports = new LinkedBlockingQueue<Result>();
     final var controller = new Controller(Mode.SAFE, true, reports::add);
     try (controller) {
       controller.handle(Event.ADD_TIME);

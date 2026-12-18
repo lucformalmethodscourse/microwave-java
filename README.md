@@ -66,7 +66,7 @@ may appear while you are typing a command.
 
 ## Code and evidence
 
-- `Microwave` is the functional core: immutable state, explicit outcomes, and a
+- `Transitions` is the functional core: immutable state, explicit outcomes, and a
   pure `step` function. `Controller` serializes console requests and timer ticks.
   `TerminalInput` handles keystrokes or lines; `Main` prints the actual state.
 - SLF4J with `slf4j-simple` logs each attempted event and its before/after state

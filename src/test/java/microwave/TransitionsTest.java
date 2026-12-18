@@ -4,21 +4,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import microwave.Microwave.Door;
-import microwave.Microwave.Event;
-import microwave.Microwave.Heat;
-import microwave.Microwave.Mode;
-import microwave.Microwave.Outcome;
-import microwave.Microwave.State;
-import microwave.Microwave.Transition;
+import microwave.Transitions.Door;
+import microwave.Transitions.Event;
+import microwave.Transitions.Heat;
+import microwave.Transitions.Mode;
+import microwave.Transitions.Outcome;
+import microwave.Transitions.Result;
+import microwave.Transitions.State;
 import org.junit.jupiter.api.Test;
 
 /** Checks the six pure transition rules without a controller, terminal, or wall clock. */
-final class MicrowaveTest {
+final class TransitionsTest {
   /** A normal countdown reaches zero and switches off atomically on the final tick. */
   @Test
   void countsDownToZero() {
-    final var initial = Microwave.initialState();
+    final var initial = Transitions.initialState();
     assertEquals(new State(Door.CLOSED, Heat.OFF, 0), initial);
     final var one = attempt(initial, Event.ADD_TIME, Outcome.ACCEPTED);
     final var two = attempt(one, Event.ADD_TIME, Outcome.ACCEPTED);
@@ -54,7 +54,7 @@ final class MicrowaveTest {
   @Test
   void resetStopsHeatAndClearsTimeWithoutChangingTheDoor() {
     final var running = new State(Door.CLOSED, Heat.RUNNING, 12);
-    assertEquals(Microwave.initialState(), attempt(running, Event.RESET, Outcome.ACCEPTED));
+    assertEquals(Transitions.initialState(), attempt(running, Event.RESET, Outcome.ACCEPTED));
     final var open = new State(Door.OPEN, Heat.OFF, 12);
     assertEquals(new State(Door.OPEN, Heat.OFF, 0), attempt(open, Event.RESET, Outcome.ACCEPTED));
   }
@@ -62,7 +62,7 @@ final class MicrowaveTest {
   /** The absence of a state change doesn't make an admitted event a rejection. */
   @Test
   void distinguishesIdempotentEventsFromRejectedEvents() {
-    final var closed = Microwave.initialState();
+    final var closed = Transitions.initialState();
     final var open = new State(Door.OPEN, Heat.OFF, 0);
     assertEquals(closed, attempt(closed, Event.CLOSE_DOOR, Outcome.ACCEPTED));
     assertEquals(closed, attempt(closed, Event.RESET, Outcome.ACCEPTED));
@@ -97,7 +97,7 @@ final class MicrowaveTest {
           if (heat == Heat.RUNNING && (door == Door.OPEN || time == 0)) continue;
           final var before = new State(door, heat, time);
           for (final var event : Event.values()) {
-            checkTransition(before, event, Microwave.step(before, event, Mode.SAFE));
+            checkTransition(before, event, Transitions.step(before, event, Mode.SAFE));
             cases++;
           }
         }
@@ -112,17 +112,17 @@ final class MicrowaveTest {
     final var open = new State(Door.OPEN, Heat.OFF, 2);
     final var unsafeHeating = new State(Door.OPEN, Heat.RUNNING, 2);
     final var closedHeating = new State(Door.CLOSED, Heat.RUNNING, 2);
-    final var violation = new Transition(unsafeHeating, Outcome.ACCEPTED);
-    assertEquals(violation, Microwave.step(open, Event.START, Mode.UNSAFE));
-    assertEquals(violation, Microwave.step(closedHeating, Event.OPEN_DOOR, Mode.UNSAFE));
-    final var one = Microwave.step(unsafeHeating, Event.TICK, Mode.UNSAFE);
-    assertEquals(new Transition(new State(Door.OPEN, Heat.RUNNING, 1), Outcome.ACCEPTED), one);
-    assertEquals(new Transition(new State(Door.OPEN, Heat.OFF, 0), Outcome.ACCEPTED),
-        Microwave.step(one.state(), Event.TICK, Mode.UNSAFE));
+    final var violation = new Result(unsafeHeating, Outcome.ACCEPTED);
+    assertEquals(violation, Transitions.step(open, Event.START, Mode.UNSAFE));
+    assertEquals(violation, Transitions.step(closedHeating, Event.OPEN_DOOR, Mode.UNSAFE));
+    final var one = Transitions.step(unsafeHeating, Event.TICK, Mode.UNSAFE);
+    assertEquals(new Result(new State(Door.OPEN, Heat.RUNNING, 1), Outcome.ACCEPTED), one);
+    assertEquals(new Result(new State(Door.OPEN, Heat.OFF, 0), Outcome.ACCEPTED),
+        Transitions.step(one.state(), Event.TICK, Mode.UNSAFE));
   }
 
   /** Expresses action guards and field changes as properties of the before and after states. */
-  private static void checkTransition(final State before, final Event event, final Transition result) {
+  private static void checkTransition(final State before, final Event event, final Result result) {
     final var after = result.state();
     final var label = before + " + " + event;
     final var running = before.heat() == Heat.RUNNING;
@@ -168,7 +168,7 @@ final class MicrowaveTest {
 
   /** Asserts the outcome at each step so histories identify the first failed action. */
   private static State attempt(final State before, final Event event, final Outcome expected) {
-    final var result = Microwave.step(before, event, Mode.SAFE);
+    final var result = Transitions.step(before, event, Mode.SAFE);
     assertEquals(expected, result.outcome(), event::name);
     return result.state();
   }

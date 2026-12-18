@@ -7,12 +7,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.function.Consumer;
-import microwave.Microwave.Event;
-import microwave.Microwave.Heat;
-import microwave.Microwave.Mode;
-import microwave.Microwave.Outcome;
-import microwave.Microwave.State;
-import microwave.Microwave.Transition;
+import microwave.Transitions.Event;
+import microwave.Transitions.Heat;
+import microwave.Transitions.Mode;
+import microwave.Transitions.Outcome;
+import microwave.Transitions.Result;
+import microwave.Transitions.State;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,25 +22,25 @@ final class Controller implements AutoCloseable {
 
   private final Optional<ScheduledExecutorService> timer;
   private final Mode mode;
-  private final Consumer<Transition> report;
-  private State state = Microwave.initialState();
+  private final Consumer<Result> report;
+  private State state = Transitions.initialState();
   private Optional<ScheduledFuture<?>> pendingTick = Optional.empty();
   private long tickGeneration;
   private boolean closed;
 
   /** Reports changes and rejections in event order. The reporter must not reenter the controller. */
-  Controller(final Mode mode, final boolean autonomous, final Consumer<Transition> report) {
+  Controller(final Mode mode, final boolean autonomous, final Consumer<Result> report) {
     timer = autonomous ? Optional.of(Executors.newSingleThreadScheduledExecutor()) : Optional.empty();
     this.mode = mode;
     this.report = report;
   }
 
   /** Steps the model atomically. The console decides whether to offer manual tick requests. */
-  synchronized Transition handle(final Event event) {
+  synchronized Result handle(final Event event) {
     if (closed) throw new IllegalStateException("Controller is closed");
 
     final var before = state;
-    final var result = Microwave.step(before, event, mode);
+    final var result = Transitions.step(before, event, mode);
     final var after = result.state();
     final var changed = !before.equals(after);
     if (changed) state = after;

@@ -3,11 +3,11 @@ package microwave;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
-import microwave.Microwave.Event;
-import microwave.Microwave.Mode;
-import microwave.Microwave.Outcome;
-import microwave.Microwave.State;
-import microwave.Microwave.Transition;
+import microwave.Transitions.Event;
+import microwave.Transitions.Mode;
+import microwave.Transitions.Outcome;
+import microwave.Transitions.Result;
+import microwave.Transitions.State;
 
 /** Console adapter for a simulated microwave; only domain events reach the controller. */
 public final class Main {
@@ -30,7 +30,7 @@ public final class Main {
       System.out.println("Safety: " + (mode == Mode.SAFE ? "SAFE" : "UNSAFE (door interlocks disabled)"));
       System.out.println(autonomous ? "Timer: autonomous (1 second)" : "Timer: manual");
       printHelp(autonomous, input.singleKeys());
-      printState(Microwave.initialState());
+      printState(Transitions.initialState());
 
       for (var command = input.readCommand(); command != null; command = input.readCommand()) {
         switch (command.strip().toLowerCase(Locale.ROOT)) {
@@ -63,7 +63,7 @@ public final class Main {
   }
 
   /** Shows committed changes and explains rejected requests without reprinting unchanged state. */
-  private static void report(final Transition result) {
+  private static void report(final Result result) {
     if (result.outcome() == Outcome.ACCEPTED) {
       printState(result.state());
       return;
